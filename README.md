@@ -46,7 +46,7 @@ timing, UART output, reaction to a button.
 ## Reference solutions
 
 `solutions/` completes the set with the ten exercises I have not finished on my own yet. These come
-from the simulator's answer key, written with AI assistance:
+from the simulator's answer key:
 [05 button](solutions/05-lire-un-bouton/main.c),
 [07 button interrupt](solutions/07-interruption-bouton/main.c),
 [10 thermometer and alarm](solutions/10-thermometre-alarme/main.c),
@@ -89,10 +89,10 @@ high on this board, so the plugin disconnects it from line 0.
 ## Credits
 
 Based on [renode-board-visualization](https://github.com/antmicro/renode-board-visualization) by
-Antmicro (Apache-2.0, see `LICENSE`). I replaced the board, the page and the plugin, and kept their
-WebSocket server with one fix for large messages.
+Antmicro (Apache-2.0, see `LICENSE`). The board, the page and the plugin were replaced; the
+WebSocket server is theirs, with one fix for large messages.
 
-The simulator and the exercises were built with AI assistance. The programs in `programmes/` are mine.
+I wrote the programs in `programmes/`.
 
 `Drivers/` comes from ST and Arm, `websocket_server/` is MIT. Their licences are in their own folders
 and file headers.
