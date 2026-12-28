@@ -670,6 +670,9 @@ def build_machine():
         m = monitor.Machine
         run("machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl")
         Platform.LoadPlatformDescription(m, BOARD_REPL)
+        # Renode relie tous les ports a l'EXTI sans le multiplexeur SYSCFG_EXTICR. CubeMX met PC0 a 1
+        # (alimentation USB), ce qui bloquerait la ligne 0 pour PA0, PB0...
+        m["sysbus.gpioPortC"].Connections[0].Disconnect()
         extra = components_repl()
         if extra.strip():
             Platform.LoadPlatformDescriptionFromString(m, extra)

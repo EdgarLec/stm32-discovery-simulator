@@ -17,6 +17,7 @@ if ($Nom -eq 'demo') {
     $elf = "$root\demo\demo.elf"
 } else {
     $main = "$root\programmes\$Nom\main.c"
+    if (-not (Test-Path $main)) { $main = "$root\solutions\$Nom\main.c" }
     if (-not (Test-Path $main)) { throw "programme inconnu : $Nom" }
     $inc = "$root\programmes\commun\Inc"
     $app = @(Get-Item $main) + @(Get-ChildItem "$root\programmes\commun\Src" -Filter *.c)
@@ -32,7 +33,9 @@ $cflags = $cpu + @('-std=gnu11', '-O1', '-Wall', '-ffunction-sections', '-fdata-
 function Build-Object($source, $folder, $flags) {
     New-Item -ItemType Directory -Force $folder | Out-Null
     $o = Join-Path $folder ($source.BaseName + '.o')
-    if (-not (Test-Path $o) -or (Get-Item $o).LastWriteTime -lt $source.LastWriteTime) {
+    $conf = Get-Item "$inc\stm32f4xx_hal_conf.h"
+    $date = if (Test-Path $o) { (Get-Item $o).LastWriteTime } else { [datetime]::MinValue }
+    if ($date -lt $source.LastWriteTime -or $date -lt $conf.LastWriteTime) {
         & $gcc @flags -c $source.FullName -o $o
         if ($LASTEXITCODE -ne 0) { throw "erreur de compilation : $($source.Name)" }
     }
