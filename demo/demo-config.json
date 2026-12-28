@@ -1,0 +1,29 @@
+{
+  "elf": "demo.elf",
+  "sysclkHz": 16000000,
+  "components": [
+    {"id": "pot1", "type": "pot", "label": "Vitesse", "x": 270, "y": 150, "percent": 50},
+    {"id": "btn1", "type": "button", "label": "Pause", "x": 300, "y": 340},
+    {"id": "led1", "type": "led", "label": "Alarme", "x": 330, "y": 470, "color": "#ff4d4d"},
+    {"id": "lcd1", "type": "st7789", "label": "Ecran", "x": 40, "y": 560, "height": 240},
+    {"id": "bme1", "type": "bme280", "label": "Capteur", "x": 1010, "y": 300, "address": "0x76", "temperature": 22.5, "humidity": 45}
+  ],
+  "wires": [
+    {"id": "w1", "from": "pot1.VCC", "to": "P1.3"},
+    {"id": "w2", "from": "pot1.OUT", "to": "P1.11"},
+    {"id": "w3", "from": "pot1.GND", "to": "P1.1"},
+    {"id": "w4", "from": "btn1.1", "to": "P1.21"},
+    {"id": "w5", "from": "btn1.2", "to": "P1.23"},
+    {"id": "w6", "from": "led1.A", "to": "P1.22"},
+    {"id": "w7", "from": "led1.K", "to": "P1.49"},
+    {"id": "w8", "from": "lcd1.GND", "to": "P1.50"},
+    {"id": "w9", "from": "lcd1.VCC", "to": "P1.4"},
+    {"id": "w10", "from": "lcd1.SCL", "to": "P1.37"},
+    {"id": "w11", "from": "lcd1.SDA", "to": "P1.39"},
+    {"id": "w12", "from": "lcd1.DC", "to": "P1.24"},
+    {"id": "w13", "from": "bme1.VCC", "to": "P2.5"},
+    {"id": "w14", "from": "bme1.GND", "to": "P2.1"},
+    {"id": "w15", "from": "bme1.SCL", "to": "P2.23"},
+    {"id": "w16", "from": "bme1.SDA", "to": "P2.20"}
+  ]
+}

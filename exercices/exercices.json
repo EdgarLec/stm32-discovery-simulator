@@ -1,0 +1,1472 @@
+{
+  "version": 2,
+  "parties": [
+    {"id": "p1", "titre": "Sorties et temps"},
+    {"id": "p2", "titre": "Entrées et interruptions"},
+    {"id": "p3", "titre": "Mesures analogiques"},
+    {"id": "p4", "titre": "Affichage et logique"},
+    {"id": "p5", "titre": "Bus de communication"},
+    {"id": "p6", "titre": "Interruptions, plus loin"},
+    {"id": "p7", "titre": "Écran et tactile"}
+  ],
+  "exercices": [
+    {
+      "id": "e01", "num": 1, "partie": "p1", "niveau": 1,
+      "titre": "Allumer une LED",
+      "objectif": "Au démarrage, la LED verte LD4 de la carte (PD12) s'allume et reste allumée. Les trois autres LED de la carte restent éteintes.",
+      "arduino": "digitalWrite(13, HIGH)",
+      "notions": ["GPIO en sortie", "HAL_GPIO_WritePin", "GPIO_PIN_SET / RESET"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"gpio": []},
+      "explications": [
+        "Une broche se désigne par deux choses : son port (`GPIOA`, `GPIOB` … `GPIOE`) et son numéro dans ce port (`GPIO_PIN_0` à `GPIO_PIN_15`). PD12, c'est le port `GPIOD` et la broche `GPIO_PIN_12`.",
+        "Mettre une sortie à 1 (3,3 V) allume la LED ; la mettre à 0 l'éteint.",
+        "CubeMX a déjà réglé PD12 en sortie (dans la fonction `MX_GPIO_Init()`, appelée au début de `main`). Il ne reste qu'à choisir son niveau."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 (`GPIO_PIN_SET`) ou à 0 (`GPIO_PIN_RESET`)."}
+      ],
+      "etapes": [
+        {"zone": "2", "items": ["Mets PD12 à 1. Une seule ligne, exécutée une fois au démarrage."]},
+        {"zone": "3", "items": ["Laisse la boucle vide : efface le code d'un exercice précédent s'il y en a."]}
+      ],
+      "indices": [
+        "`HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12, …);` : il ne reste qu'à choisir l'état."
+      ],
+      "solution": [
+        {"zone": "2", "code": ["HAL_GPIO_WritePin(GPIOD, GPIO_PIN_12, GPIO_PIN_SET);   /* LD4 allumee */"]}
+      ],
+      "plusLoin": [
+        "Allume aussi LD5 (rouge, PD14) avec le même appel : les broches d'un même port se combinent avec `|`, par exemple `GPIO_PIN_12 | GPIO_PIN_14`.",
+        "Mets la ligne dans la boucle : rien ne change à l'écran. Écrire 1 sur une broche déjà à 1 ne fait rien."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PD12"], "mode": "out", "label": "PD12 est une sortie"},
+        {"t": "steady", "pins": ["PD12"], "level": 1, "ms": 2000, "label": "LD4 (PD12) reste allumée 2 s"},
+        {"t": "steady", "pins": ["PD13", "PD14", "PD15"], "level": 0, "ms": 2000, "label": "Les 3 autres LED restent éteintes"}
+      ]
+    },
+    {
+      "id": "e02", "num": 2, "partie": "p1", "niveau": 1,
+      "titre": "Faire clignoter",
+      "objectif": "LD4 (PD12) clignote sans fin : allumée 500 ms, éteinte 500 ms, allumée 500 ms…",
+      "arduino": "delay(500)",
+      "notions": ["boucle while (1)", "HAL_Delay", "HAL_GPIO_TogglePin"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"gpio": []},
+      "explications": [
+        "Le code écrit dans la boucle `while (1)` est répété sans fin.",
+        "`HAL_Delay(500)` bloque le programme pendant 500 ms : c'est ce qui donne le rythme. Sans attente, la LED changerait des millions de fois par seconde.",
+        "Pour clignoter, il suffit d'inverser la sortie à chaque tour (0 → 1, puis 1 → 0…)."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_TogglePin(port, broche)", "role": "inverse une sortie : 0 devient 1, 1 devient 0."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé. Le programme ne fait rien d'autre pendant ce temps."}
+      ],
+      "etapes": [
+        {"zone": "3", "items": ["Inverse PD12.", "Attends 500 ms."]}
+      ],
+      "indices": [
+        "`HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);` puis `HAL_Delay(500);`"
+      ],
+      "solution": [
+        {"zone": "3", "code": [
+          "HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);   /* inverse LD4 */",
+          "HAL_Delay(500);                           /* attend 500 ms */"
+        ]}
+      ],
+      "plusLoin": [
+        "Fais clignoter LD4 et LD5 en alternance : quand l'une s'allume, l'autre s'éteint.",
+        "Essaie `HAL_Delay(50)` : l'établi relève les broches toutes les 40 ms, donc au-delà d'environ 10 Hz le clignotement paraît irrégulier à l'écran."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PD12"], "mode": "out", "label": "PD12 est une sortie"},
+        {"t": "blink", "pin": "PD12", "half": [300, 800], "edges": 6, "label": "LD4 clignote à 500 ms (± 200 ms)"}
+      ]
+    },
+    {
+      "id": "e03", "num": 3, "partie": "p1", "niveau": 1,
+      "titre": "Chenillard avec un tableau",
+      "objectif": "Les 4 LED de la carte s'allument à tour de rôle, une seule à la fois, 200 ms chacune : PD12 → PD13 → PD14 → PD15 → PD12…",
+      "arduino": "un tableau de broches et un indice",
+      "notions": ["tableau", "indice", "opérateur modulo %"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"gpio": []},
+      "explications": [
+        "Plutôt que d'écrire 4 fois le même code, range les 4 broches dans un tableau et parcours-le avec un indice `i` qui vaut 0, 1, 2 ou 3.",
+        "L'opérateur modulo `%` donne le reste d'une division : `(i + 1) % 4` donne 1, 2, 3, puis 0, et repart au début tout seul.",
+        "Une variable déclarée dans la boucle est recréée à chaque tour et perd sa valeur. `i` doit donc être déclarée en dehors de la boucle."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 (`GPIO_PIN_SET`) ou à 0 (`GPIO_PIN_RESET`)."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "PV", "items": [
+          "Déclare le tableau `leds` des 4 broches, `GPIO_PIN_12` à `GPIO_PIN_15` (type `uint16_t`).",
+          "Déclare l'indice `i`, un `int` qui vaut 0 au départ."
+        ]},
+        {"zone": "3", "items": [
+          "Éteins la LED courante, `leds[i]` (port `GPIOD`).",
+          "Passe à la suivante : `i = (i + 1) % 4;`",
+          "Allume la nouvelle LED `leds[i]`.",
+          "Attends 200 ms."
+        ]}
+      ],
+      "indices": [
+        "`static const uint16_t leds[4] = { GPIO_PIN_12, GPIO_PIN_13, GPIO_PIN_14, GPIO_PIN_15 };`",
+        "`HAL_GPIO_WritePin(GPIOD, leds[i], GPIO_PIN_SET);`"
+      ],
+      "solution": [
+        {"zone": "PV", "code": [
+          "static const uint16_t leds[4] = { GPIO_PIN_12, GPIO_PIN_13, GPIO_PIN_14, GPIO_PIN_15 };",
+          "static int i = 0;"
+        ]},
+        {"zone": "3", "code": [
+          "HAL_GPIO_WritePin(GPIOD, leds[i], GPIO_PIN_RESET);   /* eteint la LED courante */",
+          "i = (i + 1) % 4;                                     /* passe a la suivante */",
+          "HAL_GPIO_WritePin(GPIOD, leds[i], GPIO_PIN_SET);     /* et l'allume */",
+          "HAL_Delay(200);"
+        ]}
+      ],
+      "plusLoin": [
+        "Fais l'aller-retour : 12 → 15 puis 15 → 12.",
+        "Utilise le bouton bleu B1 (PA0, actif à l'état haut) pour changer de sens."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PD12", "PD13", "PD14", "PD15"], "mode": "out", "label": "PD12 à PD15 sont des sorties"},
+        {"t": "seq", "pins": ["PD12", "PD13", "PD14", "PD15"], "steps": 8, "label": "Les LED s'allument dans l'ordre 12 → 13 → 14 → 15 (2 tours)"},
+        {"t": "exclusive", "pins": ["PD12", "PD13", "PD14", "PD15"], "ms": 4000, "label": "Jamais plus d'une LED allumée à la fois (pendant 4 s)"}
+      ]
+    },
+    {
+      "id": "e04", "num": 4, "partie": "p1", "niveau": 2,
+      "titre": "Deux rythmes sans HAL_Delay",
+      "objectif": "LD4 (PD12) change d'état toutes les 250 ms et LD5 (PD14) toutes les 1000 ms, les deux en même temps. `HAL_Delay` est interdit.",
+      "arduino": "millis()",
+      "notions": ["HAL_GetTick", "uint32_t", "code non bloquant"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"gpio": []},
+      "explications": [
+        "Pendant un `HAL_Delay`, le programme est bloqué : impossible de surveiller deux rythmes différents à la fois.",
+        "La méthode non bloquante : la boucle tourne en permanence et, à chaque tour, regarde l'heure avec `HAL_GetTick()` (en millisecondes depuis le démarrage). Pour chaque LED, une variable retient l'heure de son dernier changement. Quand assez de temps s'est écoulé depuis, on bascule la LED et on retient la nouvelle heure.",
+        "Calcule le temps écoulé par une soustraction `maintenant - dernier`, dans ce sens. Elle reste juste même quand le compteur de 32 bits repasse par 0, au bout de 49 jours."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GetTick()", "role": "renvoie le nombre de millisecondes écoulées depuis le démarrage (`uint32_t`)."},
+        {"sig": "HAL_GPIO_TogglePin(port, broche)", "role": "inverse une sortie."}
+      ],
+      "etapes": [
+        {"zone": "PV", "items": [
+          "Deux variables `uint32_t` qui valent 0 au départ : `t_vert` (heure du dernier changement de LD4) et `t_rouge` (celle de LD5)."
+        ]},
+        {"zone": "3", "items": [
+          "Lis l'heure une seule fois, dans une variable locale : `uint32_t maintenant = HAL_GetTick();`",
+          "Si `maintenant - t_vert` vaut 250 ou plus : bascule PD12, puis `t_vert = maintenant;`",
+          "Si `maintenant - t_rouge` vaut 1000 ou plus : bascule PD14, puis `t_rouge = maintenant;`",
+          "Aucun `HAL_Delay` dans la boucle."
+        ]}
+      ],
+      "indices": [
+        "`if (maintenant - t_vert >= 250) { t_vert = maintenant; HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12); }`"
+      ],
+      "solution": [
+        {"zone": "PV", "code": ["uint32_t t_vert = 0, t_rouge = 0;"]},
+        {"zone": "3", "code": [
+          "uint32_t maintenant = HAL_GetTick();",
+          "if (maintenant - t_vert >= 250) {     /* 250 ms ecoulees ? */",
+          "  t_vert = maintenant;",
+          "  HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);",
+          "}",
+          "if (maintenant - t_rouge >= 1000) {   /* 1000 ms ecoulees ? */",
+          "  t_rouge = maintenant;",
+          "  HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_14);",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Ajoute LD6 (bleue, PD15) à 333 ms.",
+        "Fais un « battement de cœur » sur LD5 : deux flashs courts, puis une pause, toujours sans `HAL_Delay`."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PD12", "PD14"], "mode": "out", "label": "PD12 et PD14 sont des sorties"},
+        {"t": "blink", "pin": "PD12", "half": [150, 400], "edges": 8, "label": "LD4 (PD12) bascule toutes les 250 ms"},
+        {"t": "blink", "pin": "PD14", "half": [700, 1400], "edges": 4, "label": "LD5 (PD14) bascule toutes les 1000 ms, en même temps"}
+      ]
+    },
+    {
+      "id": "e05", "num": 5, "partie": "p2", "niveau": 1,
+      "titre": "Lire un bouton",
+      "objectif": "La LED externe (PE7) est allumée tant que tu maintiens le bouton externe (PB1) enfoncé, et s'éteint dès que tu le relâches.",
+      "arduino": "pinMode(2, INPUT_PULLUP) puis digitalRead(2)",
+      "notions": ["GPIO en entrée", "pull-up", "actif à l'état bas", "HAL_GPIO_ReadPin"],
+      "montage": {
+        "components": [
+          {"id": "btn1", "type": "button", "label": "Bouton PB1", "x": 190, "y": 300},
+          {"id": "led1", "type": "led", "label": "LED PE7", "color": "#ff4d4d", "x": 330, "y": 420}
+        ],
+        "wires": [
+          {"id": "w1", "from": "btn1.1", "to": "P1.21"}, {"id": "w2", "from": "btn1.2", "to": "P1.23"},
+          {"id": "w3", "from": "led1.A", "to": "P1.25"}, {"id": "w4", "from": "led1.K", "to": "P1.50"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PE7", "mode": "out", "label": "LED_EXT"},
+        {"pin": "PB1", "mode": "in", "pull": "up", "label": "BOUTON"}
+      ]},
+      "explications": [
+        "Le bouton relie PB1 à GND (0 V) quand on appuie dessus.",
+        "Relâché, plus rien n'impose de tension à PB1. La résistance de tirage interne (« pull-up ») la ramène alors à 3,3 V. Résultat : relâché = 1, appuyé = 0. On dit que le bouton est « actif à l'état bas ».",
+        "Dans la simulation, le bouton marche même sans pull-up. Sur une vraie carte, sans pull-up, la broche « flotte » et lit n'importe quoi : prends l'habitude de le régler.",
+        "Sur l'établi, maintiens le clic sur le bouton pour le garder enfoncé."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_ReadPin(port, broche)", "role": "lit une entrée : renvoie `GPIO_PIN_SET` (1) ou `GPIO_PIN_RESET` (0)."},
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."}
+      ],
+      "etapes": [
+        {"zone": "3", "items": [
+          "Lis PB1 (port `GPIOB`, broche `GPIO_PIN_1`).",
+          "Si la valeur lue est `GPIO_PIN_RESET` (bouton appuyé) : mets PE7 à 1.",
+          "Sinon : mets PE7 à 0."
+        ]}
+      ],
+      "indices": [
+        "`if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_1) == GPIO_PIN_RESET) … else …`"
+      ],
+      "solution": [
+        {"zone": "3", "code": [
+          "if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_1) == GPIO_PIN_RESET)   /* appuye (actif bas) */",
+          "  HAL_GPIO_WritePin(GPIOE, GPIO_PIN_7, GPIO_PIN_SET);",
+          "else",
+          "  HAL_GPIO_WritePin(GPIOE, GPIO_PIN_7, GPIO_PIN_RESET);"
+        ]}
+      ],
+      "plusLoin": [
+        "Inverse le comportement : la LED s'éteint quand on appuie.",
+        "Écris-le en une seule ligne avec l'opérateur `? :`."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PE7"], "mode": "out", "label": "PE7 est une sortie (GPIO_Output)"},
+        {"t": "mode", "pins": ["PB1"], "mode": "in", "label": "PB1 est une entrée (GPIO_Input)"},
+        {"t": "follow", "pin": "PE7", "btn": "btn1", "label": "La LED s'allume pendant l'appui et s'éteint au relâchement (maintiens le bouton)"}
+      ]
+    },
+    {
+      "id": "e06", "num": 6, "partie": "p2", "niveau": 2,
+      "titre": "Compter les appuis",
+      "objectif": "À chaque appui sur le bouton (PB1), un compteur augmente de 1, la LED PE7 change d'état et le programme envoie une ligne sur l'UART. Rien n'est envoyé entre deux appuis, et un appui long ne compte qu'une fois.",
+      "arduino": "Serial.print et détection de front",
+      "notions": ["front", "état précédent", "snprintf", "HAL_UART_Transmit", "anti-rebond"],
+      "montage": {
+        "components": [
+          {"id": "btn1", "type": "button", "label": "Bouton PB1", "x": 190, "y": 300},
+          {"id": "led1", "type": "led", "label": "LED PE7", "color": "#ff4d4d", "x": 330, "y": 420}
+        ],
+        "wires": [
+          {"id": "w1", "from": "btn1.1", "to": "P1.21"}, {"id": "w2", "from": "btn1.2", "to": "P1.23"},
+          {"id": "w3", "from": "led1.A", "to": "P1.25"}, {"id": "w4", "from": "led1.K", "to": "P1.50"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PE7", "mode": "out", "label": "LED_EXT"},
+        {"pin": "PB1", "mode": "in", "pull": "up", "label": "BOUTON"}
+      ], "uart": true},
+      "uart": {
+        "exemple": ["Appuis : 1", "Appuis : 2", "Appuis : 3"],
+        "regles": [
+          "Une seule ligne par appui, envoyée au moment où l'appui commence. Rien entre deux appuis.",
+          "Texte exact : `Appuis`, un espace, `:`, un espace, puis le nombre d'appuis depuis le démarrage.",
+          "Chaque ligne se termine par `\\r\\n` (retour à la ligne)."
+        ]
+      },
+      "explications": [
+        "Le bouton est lu à chaque tour de boucle, soit toutes les 20 ms. Si tu comptes « quand il est appuyé », un appui d'une seconde compte 50 fois.",
+        "Il faut donc réagir seulement au début de l'appui : au tour précédent, le bouton était relâché (1) ; à ce tour-ci, il est appuyé (0). Ce passage de 1 à 0 s'appelle un front descendant.",
+        "Pour reconnaître ce front, garde dans une variable globale l'état lu au tour précédent, et compare-le à l'état lu maintenant.",
+        "Envoyer du texte se fait en deux temps : `snprintf` écrit la ligne dans un tableau de caractères et renvoie sa longueur, puis `HAL_UART_Transmit` envoie ces caractères.",
+        "Si tu envoies la ligne à chaque tour de boucle, la console reçoit 50 lignes par seconde et l'établi ralentit. N'envoie que dans le `if` du front.",
+        "Un vrai bouton « rebondit » : pendant quelques millisecondes, il passe plusieurs fois de 0 à 1. Le `HAL_Delay(20)` en fin de boucle suffit à ignorer ces rebonds."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_ReadPin(port, broche)", "role": "renvoie `GPIO_PIN_SET` (1) ou `GPIO_PIN_RESET` (0)."},
+        {"sig": "HAL_GPIO_TogglePin(port, broche)", "role": "inverse une sortie."},
+        {"sig": "snprintf(tampon, taille, format, valeurs…)", "role": "écrit le texte dans `tampon` (comme `printf`) et renvoie le nombre de caractères écrits. Demande `#include <stdio.h>`."},
+        {"sig": "HAL_UART_Transmit(&huart2, (uint8_t *)tampon, longueur, délai_ms)", "role": "envoie `longueur` caractères sur l'UART2 (la console de l'établi). `délai_ms` : temps maximal d'attente, 100 suffit."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "PV", "items": [
+          "`compteur` : un `int` qui vaut 0 au départ.",
+          "`avant` : un `GPIO_PinState` qui vaut `GPIO_PIN_SET` au départ (bouton relâché)."
+        ]},
+        {"zone": "3", "items": [
+          "Lis PB1 dans une variable locale `maintenant`.",
+          "Si `avant` vaut `GPIO_PIN_SET` et `maintenant` vaut `GPIO_PIN_RESET` (début d'un appui) : ajoute 1 à `compteur`, bascule PE7, puis écris la ligne avec `snprintf` et envoie-la avec `HAL_UART_Transmit`.",
+          "Après ce `if`, à chaque tour : `avant = maintenant;`",
+          "Attends 20 ms (anti-rebond)."
+        ]}
+      ],
+      "indices": [
+        "`if (avant == GPIO_PIN_SET && maintenant == GPIO_PIN_RESET) { … }`",
+        "`char msg[32]; int n = snprintf(msg, sizeof msg, \"Appuis : %d\\r\\n\", compteur); HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);`"
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "PV", "code": [
+          "int compteur = 0;",
+          "GPIO_PinState avant = GPIO_PIN_SET;   /* relache au demarrage */"
+        ]},
+        {"zone": "3", "code": [
+          "GPIO_PinState maintenant = HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_1);",
+          "if (avant == GPIO_PIN_SET && maintenant == GPIO_PIN_RESET) {   /* debut d'un appui */",
+          "  compteur++;",
+          "  HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_7);",
+          "  char msg[32];",
+          "  int n = snprintf(msg, sizeof msg, \"Appuis : %d\\r\\n\", compteur);",
+          "  HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "}",
+          "avant = maintenant;",
+          "HAL_Delay(20);   /* anti-rebond */"
+        ]}
+      ],
+      "plusLoin": [
+        "Envoie aussi `Relâché` au front montant (passage de 0 à 1).",
+        "Mesure la durée de chaque appui avec `HAL_GetTick()` et affiche-la."
+      ],
+      "checks": [
+        {"t": "uart", "re": "^\\s*Appuis\\s*:\\s*\\d+\\s*$", "format": "Appuis : 1", "label": "Les lignes reçues ont le format « Appuis : N »"},
+        {"t": "pressCount", "btn": "btn1", "re": "^\\s*Appuis\\s*:\\s*(\\d+)\\s*$", "once": true, "long": true, "n": 3, "label": "Une seule ligne par appui, avec 1 de plus à chaque fois (3 appuis de suite, dont un long)"},
+        {"t": "toggle", "pin": "PE7", "btn": "btn1", "n": 3, "within": 600, "label": "La LED PE7 change d'état à chaque appui (3 fois de suite)"}
+      ]
+    },
+    {
+      "id": "e07", "num": 7, "partie": "p2", "niveau": 2,
+      "titre": "Réagir tout de suite : l'interruption",
+      "objectif": "Le chenillard de l'exercice 3 tourne dans la boucle, avec 500 ms par LED. En même temps, chaque appui sur le bouton (PB1) bascule la LED PE7 immédiatement, même au milieu d'une attente de 500 ms.",
+      "arduino": "attachInterrupt(digitalPinToInterrupt(2), fonction, FALLING)",
+      "notions": ["interruption (EXTI)", "NVIC", "HAL_GPIO_EXTI_Callback"],
+      "montage": {
+        "components": [
+          {"id": "btn1", "type": "button", "label": "Bouton PB1", "x": 190, "y": 300},
+          {"id": "led1", "type": "led", "label": "LED PE7", "color": "#ff4d4d", "x": 330, "y": 420}
+        ],
+        "wires": [
+          {"id": "w1", "from": "btn1.1", "to": "P1.21"}, {"id": "w2", "from": "btn1.2", "to": "P1.23"},
+          {"id": "w3", "from": "led1.A", "to": "P1.25"}, {"id": "w4", "from": "led1.K", "to": "P1.50"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PE7", "mode": "out", "label": "LED_EXT"},
+        {"pin": "PB1", "mode": "exti", "pull": "up", "edge": "falling", "label": "BOUTON"}
+      ]},
+      "explications": [
+        "Si tu lis le bouton dans la boucle, il n'est regardé qu'une fois toutes les 500 ms : jusqu'à une demi-seconde de retard, et un appui bref passe inaperçu.",
+        "Avec une interruption, c'est le matériel qui surveille PB1. Dès le front descendant, le processeur met la boucle en pause, exécute ta fonction, puis reprend exactement où il en était, même au milieu d'un `HAL_Delay`.",
+        "Le chemin complet : front sur PB1 → `EXTI1_IRQHandler` (écrit par CubeMX dans `stm32f4xx_it.c`) → `HAL_GPIO_EXTI_IRQHandler` (dans la HAL) → ta fonction `HAL_GPIO_EXTI_Callback`. Tu n'écris que la dernière.",
+        "Si l'interruption n'est pas cochée dans le NVIC de CubeMX, `EXTI1_IRQHandler` n'existe pas et ta fonction n'est jamais appelée.",
+        "Une fonction d'interruption doit rester courte : jamais de `HAL_Delay` dedans."
+      ],
+      "fonctions": [
+        {"sig": "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)", "role": "c'est toi qui l'écris : la HAL l'appelle à chaque interruption d'une broche. `GPIO_Pin` dit laquelle (ici `GPIO_PIN_1`). Le nom et le paramètre doivent être exactement ceux-là."},
+        {"sig": "HAL_GPIO_TogglePin(port, broche)", "role": "inverse une sortie."},
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "PV", "items": ["Le tableau `leds` et l'indice `i` de l'exercice 3."]},
+        {"zone": "3", "items": ["Le chenillard de l'exercice 3, mais avec `HAL_Delay(500)`. Ne lis pas le bouton ici."]},
+        {"zone": "4", "items": [
+          "Écris la fonction `void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)`.",
+          "Dedans : si `GPIO_Pin` vaut `GPIO_PIN_1`, bascule PE7. Rien d'autre."
+        ]}
+      ],
+      "indices": [
+        "`void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) { if (GPIO_Pin == GPIO_PIN_1) … }`",
+        "Rien ne se passe quand tu appuies ? Ouvre `Core/Src/stm32f4xx_it.c` : il doit contenir `EXTI1_IRQHandler`. S'il n'y est pas, l'interruption n'est pas cochée dans le NVIC de CubeMX."
+      ],
+      "solution": [
+        {"zone": "PV", "code": [
+          "static const uint16_t leds[4] = { GPIO_PIN_12, GPIO_PIN_13, GPIO_PIN_14, GPIO_PIN_15 };",
+          "static int i = 0;"
+        ]},
+        {"zone": "3", "code": [
+          "HAL_GPIO_WritePin(GPIOD, leds[i], GPIO_PIN_RESET);",
+          "i = (i + 1) % 4;",
+          "HAL_GPIO_WritePin(GPIOD, leds[i], GPIO_PIN_SET);",
+          "HAL_Delay(500);   /* le bouton n'est plus lu ici */"
+        ]},
+        {"zone": "4", "code": [
+          "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)",
+          "{",
+          "  if (GPIO_Pin == GPIO_PIN_1)          /* front descendant sur PB1 */",
+          "    HAL_GPIO_TogglePin(GPIOE, GPIO_PIN_7);",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Compte les appuis dans une variable globale `volatile int`, augmentée dans l'interruption, et affiche-la sur l'UART depuis la boucle (jamais depuis l'interruption). `volatile` dit au compilateur que la variable peut changer à tout moment.",
+        "Fais la même chose avec le bouton bleu B1 : dans CubeMX, PA0 en `GPIO_EXTI0` avec front montant (B1 est actif à l'état haut) et `EXTI line0 interrupt` coché dans le NVIC."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PE7"], "mode": "out", "label": "PE7 est une sortie"},
+        {"t": "exti", "pin": "PB1", "line": 1, "edge": "falling", "label": "L'interruption de PB1 est prête (EXTI1, front descendant, NVIC)"},
+        {"t": "seq", "pins": ["PD12", "PD13", "PD14", "PD15"], "steps": 6, "label": "Le chenillard tourne"},
+        {"t": "toggle", "pin": "PE7", "btn": "btn1", "n": 3, "within": 250, "label": "PE7 bascule à chaque appui en moins de 250 ms (3 appuis brefs de suite)"}
+      ]
+    },
+    {
+      "id": "e08", "num": 8, "partie": "p3", "niveau": 2,
+      "titre": "Lire le potentiomètre (ADC)",
+      "objectif": "Toutes les 200 ms, le programme mesure la tension du potentiomètre (PA1) et envoie la valeur brute sur l'UART.",
+      "arduino": "analogRead(A0), qui donne 0 à 1023 (ici 0 à 4095)",
+      "notions": ["ADC", "résolution 12 bits", "HAL_ADC_Start / Poll / GetValue"],
+      "montage": {
+        "components": [
+          {"id": "pot1", "type": "pot", "label": "Potentiomètre PA1", "percent": 30, "x": 230, "y": 120}
+        ],
+        "wires": [
+          {"id": "w1", "from": "pot1.VCC", "to": "P1.3"}, {"id": "w2", "from": "pot1.OUT", "to": "P1.11"}, {"id": "w3", "from": "pot1.GND", "to": "P1.5"}
+        ]
+      },
+      "cubemx": {"adc": {"pin": "PA1", "channel": 1}, "uart": true},
+      "uart": {
+        "exemple": ["POT = 1228", "POT = 1228", "POT = 3276"],
+        "regles": [
+          "Une ligne toutes les 200 ms, même si la valeur ne change pas.",
+          "Texte exact : `POT`, un espace, `=`, un espace, puis la valeur brute : un nombre entier de 0 à 4095.",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "L'ADC (convertisseur analogique-numérique) mesure une tension et la transforme en nombre : 0 V donne 0, 3,3 V donne 4095 (12 bits).",
+        "PA1 est reliée à l'entrée n° 1 (le « canal 1 ») de l'ADC1. CubeMX a créé la variable `hadc1` qui représente cet ADC.",
+        "Le potentiomètre est à 30 % au départ : tu dois lire environ 1228 (30 % de 4095). Bouge son curseur sur l'établi pour voir la valeur suivre.",
+        "Une mesure se fait en 4 appels : démarrer, attendre la fin, lire le résultat, arrêter."
+      ],
+      "fonctions": [
+        {"sig": "HAL_ADC_Start(&hadc1)", "role": "lance une mesure."},
+        {"sig": "HAL_ADC_PollForConversion(&hadc1, 10)", "role": "attend la fin de la mesure (10 ms au plus)."},
+        {"sig": "HAL_ADC_GetValue(&hadc1)", "role": "renvoie le résultat, de 0 à 4095 (`uint32_t`)."},
+        {"sig": "HAL_ADC_Stop(&hadc1)", "role": "arrête l'ADC jusqu'à la prochaine mesure."},
+        {"sig": "snprintf(tampon, taille, format, valeurs…)", "role": "écrit le texte et renvoie sa longueur. Pour un `uint32_t`, utilise `%lu` et `(unsigned long)valeur`."},
+        {"sig": "HAL_UART_Transmit(&huart2, (uint8_t *)tampon, longueur, 100)", "role": "envoie le texte sur la console UART."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "3", "items": [
+          "Fais une mesure avec les 4 appels de l'ADC, et range le résultat dans `uint32_t pot`.",
+          "Écris la ligne `POT = …` avec `snprintf`.",
+          "Envoie-la avec `HAL_UART_Transmit`.",
+          "Attends 200 ms."
+        ]}
+      ],
+      "indices": [
+        "`HAL_ADC_Start(&hadc1); HAL_ADC_PollForConversion(&hadc1, 10); uint32_t pot = HAL_ADC_GetValue(&hadc1); HAL_ADC_Stop(&hadc1);`",
+        "`int n = snprintf(msg, sizeof msg, \"POT = %lu\\r\\n\", (unsigned long)pot);`"
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "3", "code": [
+          "HAL_ADC_Start(&hadc1);",
+          "HAL_ADC_PollForConversion(&hadc1, 10);     /* attend la fin de la mesure */",
+          "uint32_t pot = HAL_ADC_GetValue(&hadc1);   /* 0 a 4095 */",
+          "HAL_ADC_Stop(&hadc1);",
+          "",
+          "char msg[32];",
+          "int n = snprintf(msg, sizeof msg, \"POT = %lu\\r\\n\", (unsigned long)pot);",
+          "HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "HAL_Delay(200);"
+        ]}
+      ],
+      "plusLoin": [
+        "Convertis en millivolts : `mv = valeur * 3300 / 4095`.",
+        "N'envoie la valeur que si elle a changé de plus de 20 depuis le dernier envoi."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PA1"], "mode": "an", "label": "PA1 est en mode analogique (ADC1_IN1)"},
+        {"t": "uart", "re": "^\\s*POT\\s*=\\s*\\d+\\s*$", "format": "POT = 1228", "label": "Les lignes reçues ont le format « POT = valeur »"},
+        {"t": "uartVal", "re": "^\\s*POT\\s*=\\s*(\\d+)\\s*$", "format": "POT = 1228", "comp": "pot1", "expect": "raw", "tol": 45, "spread": 400, "n": 2, "label": "La valeur affichée suit le potentiomètre (essaie 2 positions)"}
+      ]
+    },
+    {
+      "id": "e09", "num": 9, "partie": "p3", "niveau": 2,
+      "titre": "Pourcentage et seuil",
+      "objectif": "Toutes les 200 ms, le programme convertit la mesure du potentiomètre en pourcentage (0 à 100), l'envoie sur l'UART, et allume la LED PE7 si le pourcentage dépasse 50.",
+      "arduino": "map(valeur, 0, 1023, 0, 100)",
+      "notions": ["calcul en entiers", "ordre des opérations", "opérateur ? :"],
+      "montage": {
+        "components": [
+          {"id": "pot1", "type": "pot", "label": "Potentiomètre PA1", "percent": 30, "x": 230, "y": 120},
+          {"id": "led1", "type": "led", "label": "LED PE7", "color": "#ff4d4d", "x": 330, "y": 420}
+        ],
+        "wires": [
+          {"id": "w1", "from": "pot1.VCC", "to": "P1.3"}, {"id": "w2", "from": "pot1.OUT", "to": "P1.11"}, {"id": "w3", "from": "pot1.GND", "to": "P1.5"},
+          {"id": "w4", "from": "led1.A", "to": "P1.25"}, {"id": "w5", "from": "led1.K", "to": "P1.50"}
+        ]
+      },
+      "cubemx": {"gpio": [{"pin": "PE7", "mode": "out", "label": "LED_EXT"}], "adc": {"pin": "PA1", "channel": 1}, "uart": true},
+      "uart": {
+        "exemple": ["POT = 30 %", "POT = 30 %", "POT = 75 %"],
+        "regles": [
+          "Une ligne toutes les 200 ms.",
+          "Texte exact : `POT = `, le pourcentage (nombre entier de 0 à 100), un espace, puis `%`.",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "En C, une division entre entiers jette la partie après la virgule : `1228 / 4095` vaut 0. Multiplie d'abord, divise ensuite : `1228 * 100 / 4095` vaut 29.",
+        "Dans le format de `snprintf`, le caractère `%` annonce une valeur (`%d`, `%lu`…). Pour écrire le signe % lui-même, écris `%%`.",
+        "L'expression `condition ? a : b` vaut `a` si la condition est vraie, `b` sinon. Pratique pour choisir entre `GPIO_PIN_SET` et `GPIO_PIN_RESET` en une ligne."
+      ],
+      "fonctions": [
+        {"sig": "HAL_ADC_Start / HAL_ADC_PollForConversion / HAL_ADC_GetValue / HAL_ADC_Stop", "role": "la mesure, comme à l'exercice 8."},
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la ligne, comme à l'exercice 8."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "3", "items": [
+          "Mesure comme à l'exercice 8 : résultat dans `pot`.",
+          "Calcule le pourcentage : `uint32_t pourcent = pot * 100 / 4095;`",
+          "Mets PE7 à 1 si `pourcent` est supérieur à 50, sinon à 0.",
+          "Écris et envoie la ligne `POT = … %`.",
+          "Attends 200 ms."
+        ]}
+      ],
+      "indices": [
+        "`HAL_GPIO_WritePin(GPIOE, GPIO_PIN_7, pourcent > 50 ? GPIO_PIN_SET : GPIO_PIN_RESET);`",
+        "`snprintf(msg, sizeof msg, \"POT = %lu %%\\r\\n\", (unsigned long)pourcent);`"
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "3", "code": [
+          "HAL_ADC_Start(&hadc1);",
+          "HAL_ADC_PollForConversion(&hadc1, 10);",
+          "uint32_t pot = HAL_ADC_GetValue(&hadc1);",
+          "HAL_ADC_Stop(&hadc1);",
+          "",
+          "uint32_t pourcent = pot * 100 / 4095;   /* multiplier AVANT de diviser */",
+          "HAL_GPIO_WritePin(GPIOE, GPIO_PIN_7, pourcent > 50 ? GPIO_PIN_SET : GPIO_PIN_RESET);",
+          "",
+          "char msg[32];",
+          "int n = snprintf(msg, sizeof msg, \"POT = %lu %%\\r\\n\", (unsigned long)pourcent);",
+          "HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "HAL_Delay(200);"
+        ]}
+      ],
+      "plusLoin": [
+        "Ajoute une hystérésis : allume au-dessus de 55 %, éteins en dessous de 45 %, et entre les deux ne change rien. La LED ne papillonne plus autour du seuil.",
+        "Affiche une barre de progression dans la console : `POT = 60 % ############`."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PA1"], "mode": "an", "label": "PA1 est en mode analogique"},
+        {"t": "mode", "pins": ["PE7"], "mode": "out", "label": "PE7 est une sortie"},
+        {"t": "uart", "re": "^\\s*POT\\s*=\\s*\\d+\\s*%\\s*$", "format": "POT = 30 %", "label": "Les lignes reçues ont le format « POT = N % »"},
+        {"t": "uartVal", "re": "^\\s*POT\\s*=\\s*(\\d+)\\s*%\\s*$", "format": "POT = 30 %", "comp": "pot1", "expect": "percent", "tol": 2, "spread": 15, "n": 2, "label": "Le pourcentage affiché est juste (essaie 2 positions)"},
+        {"t": "when", "pin": "PE7", "comp": "pot1", "field": "percent", "above": 50, "margin": 5, "label": "La LED s'allume au-dessus de 50 % et s'éteint en dessous"}
+      ]
+    },
+    {
+      "id": "e10", "num": 10, "partie": "p3", "niveau": 3,
+      "titre": "Thermomètre et alarme",
+      "objectif": "Toutes les 500 ms, le programme mesure la température du capteur TMP36 (PC1), l'envoie sur l'UART au dixième de degré, et fait sonner le buzzer (PE15) au-dessus de 30 °C.",
+      "arduino": "analogRead puis conversion en °C",
+      "notions": ["unités physiques", "virgule fixe", "nombres négatifs"],
+      "montage": {
+        "components": [
+          {"id": "tmp1", "type": "tmp36", "label": "TMP36 PC1", "temperature": 22, "x": 260, "y": 100},
+          {"id": "buz1", "type": "buzzer", "label": "Buzzer PE15", "x": 320, "y": 470}
+        ],
+        "wires": [
+          {"id": "w1", "from": "tmp1.VCC", "to": "P1.4"}, {"id": "w2", "from": "tmp1.OUT", "to": "P1.7"}, {"id": "w3", "from": "tmp1.GND", "to": "P1.1"},
+          {"id": "w4", "from": "buz1.P", "to": "P1.33"}, {"id": "w5", "from": "buz1.N", "to": "P1.49"}
+        ]
+      },
+      "cubemx": {"gpio": [{"pin": "PE15", "mode": "out", "label": "BUZZER"}], "adc": {"pin": "PC1", "channel": 11}, "uart": true},
+      "uart": {
+        "exemple": ["T = 22.0 C", "T = 22.0 C", "T = 35.1 C", "T = -0.5 C"],
+        "regles": [
+          "Une ligne toutes les 500 ms.",
+          "Texte exact : `T = `, la température avec exactement un chiffre après un point (pas une virgule), un espace, puis `C`.",
+          "Une température négative commence par `-`, même entre 0 et −1 °C : `T = -0.5 C`.",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "Le TMP36 fournit une tension qui dépend de la température : 500 mV à 0 °C, puis 10 mV de plus par degré. À 25 °C, il fournit 750 mV.",
+        "La variable reste `hadc1` : elle représente le convertisseur ADC1 tout entier, pas une broche. L'ADC1 a 16 entrées, appelées canaux : PA1 (le potentiomètre) est le canal 1, PC1 (le TMP36) le canal 11. Le canal mesuré est choisi dans `MX_ADC1_Init` (`sConfig.Channel`) : ici il doit valoir `ADC_CHANNEL_11`.",
+        "Tout se calcule en nombres entiers, en dixièmes de degré (on appelle ça la « virgule fixe »). 1 mV de plus = 0,1 °C de plus, donc la température en dixièmes vaut simplement `mv - 500`. Exemple : 735 mV → 235 dixièmes → 23,5 °C.",
+        "Pour afficher 235 sous la forme `23.5` : la partie entière est `235 / 10` (23), le chiffre après le point est `235 % 10` (5).",
+        "Sur STM32, `snprintf` ne sait pas afficher les nombres à virgule (`%f`) dans la configuration par défaut : c'est pour ça qu'on passe par des entiers.",
+        "Attention aux négatifs : pour −5 dixièmes, `-5 / 10` vaut 0 en C et le signe disparaît. Écris le signe à part, puis travaille sur la valeur absolue `abs(t10)`.",
+        "Fais varier la température avec le curseur du capteur sur l'établi."
+      ],
+      "fonctions": [
+        {"sig": "HAL_ADC_Start / HAL_ADC_PollForConversion / HAL_ADC_GetValue / HAL_ADC_Stop", "role": "la mesure, comme à l'exercice 8 (ici le canal 11, sur PC1)."},
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."},
+        {"sig": "abs(x)", "role": "valeur absolue d'un entier (−5 donne 5). Demande `#include <stdlib.h>`."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la ligne. Pour un `int32_t`, utilise `%ld` et `(long)valeur` ; `%s` affiche un texte."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>` et `#include <stdlib.h>`."]},
+        {"zone": "3", "items": [
+          "Mesure avec l'ADC : résultat dans `uint32_t brut` (0 à 4095).",
+          "Convertis en millivolts : `int32_t mv = (int32_t)(brut * 3300 / 4095);`",
+          "Calcule la température en dixièmes : `int32_t t10 = mv - 500;`",
+          "Buzzer : PE15 à 1 si `t10` est supérieur à 300 (plus de 30,0 °C), sinon à 0.",
+          "Écris la ligne : `T = `, puis `-` si `t10` est négatif (rien sinon), puis `abs(t10) / 10`, un point, `abs(t10) % 10`, et ` C`. Envoie-la.",
+          "Attends 500 ms."
+        ]}
+      ],
+      "indices": [
+        "`snprintf(msg, sizeof msg, \"T = %s%ld.%ld C\\r\\n\", t10 < 0 ? \"-\" : \"\", (long)(abs(t10) / 10), (long)(abs(t10) % 10));`"
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>", "#include <stdlib.h>"]},
+        {"zone": "3", "code": [
+          "HAL_ADC_Start(&hadc1);",
+          "HAL_ADC_PollForConversion(&hadc1, 10);",
+          "uint32_t brut = HAL_ADC_GetValue(&hadc1);",
+          "HAL_ADC_Stop(&hadc1);",
+          "",
+          "int32_t mv  = (int32_t)(brut * 3300 / 4095);   /* tension en mV */",
+          "int32_t t10 = mv - 500;                         /* temperature en dixiemes de degre */",
+          "HAL_GPIO_WritePin(GPIOE, GPIO_PIN_15, t10 > 300 ? GPIO_PIN_SET : GPIO_PIN_RESET);",
+          "",
+          "char msg[40];",
+          "int n = snprintf(msg, sizeof msg, \"T = %s%ld.%ld C\\r\\n\", t10 < 0 ? \"-\" : \"\",",
+          "                 (long)(abs(t10) / 10), (long)(abs(t10) % 10));",
+          "HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "HAL_Delay(500);"
+        ]}
+      ],
+      "plusLoin": [
+        "Hystérésis : l'alarme démarre au-dessus de 30 °C et ne s'arrête qu'en dessous de 28 °C.",
+        "Fais biper le buzzer (250 ms oui, 250 ms non) au lieu d'un son continu, sans bloquer la mesure : `HAL_GetTick()`, comme à l'exercice 4.",
+        "Moyenne glissante : fais la moyenne des 8 dernières mesures pour lisser l'affichage.",
+        "Deux capteurs, un seul ADC : ajoute le potentiomètre sur PA1 et coche IN1 et IN11. Dans CubeMX, mets `Number Of Conversion` à 2, `Rank 1` sur le canal 1 et `Rank 2` sur le canal 11 (temps d'échantillonnage : 480 cycles). Un `HAL_ADC_Start` lance les 2 mesures : lis-les dans l'ordre, chacune avec `HAL_ADC_PollForConversion` puis `HAL_ADC_GetValue`."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PC1"], "mode": "an", "label": "PC1 est en mode analogique (ADC1_IN11)"},
+        {"t": "mode", "pins": ["PE15"], "mode": "out", "label": "PE15 est une sortie"},
+        {"t": "uart", "re": "^\\s*T\\s*=\\s*-?\\d+\\.\\d\\s*C\\s*$", "format": "T = 22.0 C", "label": "Les lignes reçues ont le format « T = 22.0 C »"},
+        {"t": "uartVal", "re": "^\\s*T\\s*=\\s*(-?\\d+\\.\\d)\\s*C\\s*$", "format": "T = 22.0 C", "comp": "tmp1", "expect": "temperature", "tol": 1, "spread": 4, "n": 2, "label": "La température affichée est juste à 1 °C près (essaie 2 températures)"},
+        {"t": "when", "pin": "PE15", "comp": "tmp1", "field": "temperature", "above": 30, "margin": 1.5, "label": "Le buzzer sonne au-dessus de 30 °C et se tait en dessous"}
+      ]
+    },
+    {
+      "id": "e11", "num": 11, "partie": "p4", "niveau": 3,
+      "titre": "Feu tricolore (machine à états)",
+      "objectif": "La LED RGB se comporte comme un feu : vert pendant 3 s, puis orange pendant 1 s, puis rouge pendant 3 s, puis de nouveau vert, sans fin. PB12 allume le rouge, PB13 le vert ; orange = rouge et vert allumés ensemble.",
+      "arduino": "switch / case avec une variable d'état",
+      "notions": ["machine à états", "enum", "switch", "fonction"],
+      "montage": {
+        "components": [
+          {"id": "rgb1", "type": "rgb", "label": "Feu (LED RGB)", "x": 320, "y": 420}
+        ],
+        "wires": [
+          {"id": "w1", "from": "rgb1.R", "to": "P1.36"}, {"id": "w2", "from": "rgb1.G", "to": "P1.37"},
+          {"id": "w3", "from": "rgb1.B", "to": "P1.38"}, {"id": "w4", "from": "rgb1.K", "to": "P1.49"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PB12", "mode": "out", "label": "FEU_R"},
+        {"pin": "PB13", "mode": "out", "label": "FEU_V"},
+        {"pin": "PB14", "mode": "out", "label": "FEU_B"}
+      ]},
+      "explications": [
+        "Un feu est toujours dans l'un de trois états : VERT, ORANGE ou ROUGE. Ce qu'il doit faire dépend de son état : c'est une « machine à états ».",
+        "Un `enum` donne un nom à chaque état. Une variable de ce type retient l'état courant.",
+        "Dans la boucle, un `switch (etat)` traite l'état courant : s'il a assez duré, on passe au suivant.",
+        "Passer à l'état suivant, c'est toujours 3 actions : changer `etat`, changer la couleur, et retenir l'heure du changement (`debut = HAL_GetTick()`).",
+        "Une petite fonction `couleur(rouge, vert)` évite d'écrire 6 fois les mêmes `HAL_GPIO_WritePin`."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."},
+        {"sig": "HAL_GetTick()", "role": "millisecondes écoulées depuis le démarrage."}
+      ],
+      "etapes": [
+        {"zone": "PTD", "items": ["Déclare le type des états : `typedef enum { VERT, ORANGE, ROUGE } Etat;`"]},
+        {"zone": "PV", "items": [
+          "`etat` : de type `Etat`, vaut `VERT` au départ.",
+          "`debut` : un `uint32_t`, l'heure d'entrée dans l'état courant."
+        ]},
+        {"zone": "0", "items": ["Écris `static void couleur(int rouge, int vert)` : PB12 à 1 si `rouge` n'est pas 0 (sinon à 0), et pareil pour PB13 avec `vert`."]},
+        {"zone": "2", "items": ["Démarre au vert : `couleur(0, 1);` puis `debut = HAL_GetTick();`"]},
+        {"zone": "3", "items": [
+          "Calcule le temps passé dans l'état : `uint32_t ecoule = HAL_GetTick() - debut;`",
+          "`switch (etat)` avec 3 cas. VERT : après 3000 ms, passe à ORANGE (rouge + vert). ORANGE : après 1000 ms, passe à ROUGE (rouge seul). ROUGE : après 3000 ms, passe à VERT (vert seul)."
+        ]}
+      ],
+      "squelette": [
+        {"zone": "3", "code": [
+          "uint32_t ecoule = HAL_GetTick() - debut;",
+          "switch (etat) {",
+          "  case VERT:",
+          "    if (ecoule >= 3000) { /* etat suivant, couleur, debut */ }",
+          "    break;",
+          "  /* case ORANGE, case ROUGE ... */",
+          "}"
+        ]}
+      ],
+      "indices": [
+        "Un changement d'état complet : `etat = ORANGE; couleur(1, 1); debut = HAL_GetTick();`"
+      ],
+      "solution": [
+        {"zone": "PTD", "code": ["typedef enum { VERT, ORANGE, ROUGE } Etat;"]},
+        {"zone": "PV", "code": ["Etat etat = VERT;", "uint32_t debut = 0;"]},
+        {"zone": "0", "code": [
+          "static void couleur(int rouge, int vert)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_12, rouge ? GPIO_PIN_SET : GPIO_PIN_RESET);",
+          "  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_13, vert ? GPIO_PIN_SET : GPIO_PIN_RESET);",
+          "}"
+        ]},
+        {"zone": "2", "code": ["couleur(0, 1);   /* on demarre au vert */", "debut = HAL_GetTick();"]},
+        {"zone": "3", "code": [
+          "uint32_t ecoule = HAL_GetTick() - debut;",
+          "switch (etat) {",
+          "  case VERT:",
+          "    if (ecoule >= 3000) { etat = ORANGE; couleur(1, 1); debut = HAL_GetTick(); }",
+          "    break;",
+          "  case ORANGE:",
+          "    if (ecoule >= 1000) { etat = ROUGE; couleur(1, 0); debut = HAL_GetTick(); }",
+          "    break;",
+          "  case ROUGE:",
+          "    if (ecoule >= 3000) { etat = VERT; couleur(0, 1); debut = HAL_GetTick(); }",
+          "    break;",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Bouton piéton : ajoute un bouton sur PB1. Un appui pendant le vert fait passer à l'orange au bout d'1 s au lieu de 3.",
+        "Mode nuit : un 2e bouton fait clignoter l'orange (500 ms) jusqu'au prochain appui. C'est simplement un 4e état."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PB12", "PB13"], "mode": "out", "label": "PB12 et PB13 sont des sorties"},
+        {"t": "colors", "comp": "rgb1", "order": ["vert", "jaune", "rouge"], "ms": {"vert": [2000, 4500], "jaune": [600, 1600], "rouge": [2000, 4500]}, "label": "Le feu fait vert 3 s → orange 1 s → rouge 3 s → vert"}
+      ]
+    },
+    {
+      "id": "e12", "num": 12, "partie": "p4", "niveau": 3,
+      "titre": "Afficheur 7 segments",
+      "objectif": "L'afficheur montre un chiffre qui augmente de 1 toutes les 500 ms : 0, 1, 2 … 9, puis de nouveau 0. Un appui sur le bouton (PB1) le remet à 0 tout de suite.",
+      "arduino": "un tableau d'octets et des opérations sur les bits",
+      "notions": ["table de correspondance", "décalages de bits", "masques"],
+      "montage": {
+        "components": [
+          {"id": "seg1", "type": "seg7", "label": "Afficheur PE8-PE14", "x": 200, "y": 330},
+          {"id": "btn1", "type": "button", "label": "Bouton PB1", "x": 230, "y": 120}
+        ],
+        "wires": [
+          {"id": "w1", "from": "seg1.A", "to": "P1.26"}, {"id": "w2", "from": "seg1.B", "to": "P1.27"}, {"id": "w3", "from": "seg1.C", "to": "P1.28"},
+          {"id": "w4", "from": "seg1.D", "to": "P1.29"}, {"id": "w5", "from": "seg1.E", "to": "P1.30"}, {"id": "w6", "from": "seg1.F", "to": "P1.31"},
+          {"id": "w7", "from": "seg1.G", "to": "P1.32"}, {"id": "w8", "from": "seg1.COM", "to": "P1.50"},
+          {"id": "w9", "from": "btn1.1", "to": "P1.21"}, {"id": "w10", "from": "btn1.2", "to": "P1.23"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PE8", "mode": "out"}, {"pin": "PE9", "mode": "out"}, {"pin": "PE10", "mode": "out"}, {"pin": "PE11", "mode": "out"},
+        {"pin": "PE12", "mode": "out"}, {"pin": "PE13", "mode": "out"}, {"pin": "PE14", "mode": "out"},
+        {"pin": "PB1", "mode": "in", "pull": "up", "label": "BOUTON"}
+      ]},
+      "explications": [
+        "L'afficheur a 7 segments, nommés a à g, chacun relié à une broche : a = PE8, b = PE9 … g = PE14. Allumer les bons segments dessine un chiffre.",
+        "Chaque chiffre se décrit par un octet : le bit 0 dit si le segment a est allumé, le bit 1 pour b, … le bit 6 pour g. Le chiffre 1 allume b et c : `0b0000110`, soit `0x06`.",
+        "Le bit `s` d'un nombre `x` vaut `(x >> s) & 1` : on décale `x` de `s` rangs vers la droite, puis on ne garde que le dernier bit.",
+        "La broche du segment `s` est `GPIO_PIN_8 << s` : `GPIO_PIN_8` décalé de 1 rang vers la gauche donne `GPIO_PIN_9`, de 2 rangs `GPIO_PIN_10`, etc.",
+        "Le comptage utilise `HAL_GetTick()` (comme à l'exercice 4), pour que le bouton soit lu à chaque tour de boucle."
+      ],
+      "fonctions": [
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "met une sortie à 1 ou à 0."},
+        {"sig": "HAL_GPIO_ReadPin(port, broche)", "role": "lit une entrée (`GPIO_PIN_RESET` = bouton appuyé)."},
+        {"sig": "HAL_GetTick()", "role": "millisecondes écoulées depuis le démarrage."}
+      ],
+      "etapes": [
+        {"zone": "PV", "items": [
+          "Le tableau des 10 codes : `static const uint8_t CHIFFRES[10] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };`",
+          "`chiffre` : un `int` à 0 ; `t_compte` : un `uint32_t`, l'heure du dernier changement de chiffre."
+        ]},
+        {"zone": "0", "items": ["Écris `static void afficher(int d)` : pour `s` allant de 0 à 6, mets la broche `GPIO_PIN_8 << s` du port `GPIOE` à 1 si le bit `s` de `CHIFFRES[d]` vaut 1, sinon à 0."]},
+        {"zone": "2", "items": ["Affiche 0, puis retiens l'heure dans `t_compte`."]},
+        {"zone": "3", "items": [
+          "Si PB1 est appuyé : `chiffre = 0`, affiche-le, et retiens l'heure dans `t_compte`.",
+          "Si 500 ms se sont écoulées depuis `t_compte` : retiens l'heure, passe au chiffre suivant (`(chiffre + 1) % 10`) et affiche-le."
+        ]}
+      ],
+      "indices": [
+        "`int allume = (CHIFFRES[d] >> s) & 1;`",
+        "`HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8 << s, allume ? GPIO_PIN_SET : GPIO_PIN_RESET);`"
+      ],
+      "solution": [
+        {"zone": "PV", "code": [
+          "static const uint8_t CHIFFRES[10] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };",
+          "int chiffre = 0;",
+          "uint32_t t_compte = 0;"
+        ]},
+        {"zone": "0", "code": [
+          "static void afficher(int d)",
+          "{",
+          "  for (int s = 0; s < 7; s++) {                    /* segments a (bit 0) a g (bit 6) */",
+          "    int allume = (CHIFFRES[d] >> s) & 1;",
+          "    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8 << s, allume ? GPIO_PIN_SET : GPIO_PIN_RESET);",
+          "  }",
+          "}"
+        ]},
+        {"zone": "2", "code": ["afficher(0);", "t_compte = HAL_GetTick();"]},
+        {"zone": "3", "code": [
+          "if (HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_1) == GPIO_PIN_RESET) {   /* bouton : retour a 0 */",
+          "  chiffre = 0;",
+          "  afficher(chiffre);",
+          "  t_compte = HAL_GetTick();",
+          "}",
+          "if (HAL_GetTick() - t_compte >= 500) {",
+          "  t_compte = HAL_GetTick();",
+          "  chiffre = (chiffre + 1) % 10;",
+          "  afficher(chiffre);",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Écris les 7 segments d'un coup dans le registre BSRR : `GPIOE->BSRR = ((uint32_t)(~code & 0x7F) << 24) | ((uint32_t)code << 8);` Une seule écriture, aucun état intermédiaire.",
+        "Affiche la valeur du potentiomètre de 0 à 9 (exercice 8)."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PE8", "PE9", "PE10", "PE11", "PE12", "PE13", "PE14"], "mode": "out", "label": "PE8 à PE14 sont des sorties"},
+        {"t": "digits", "comp": "seg1", "run": 10, "label": "L'afficheur compte 0, 1, 2 … 9 dans l'ordre"},
+        {"t": "digitReset", "comp": "seg1", "btn": "btn1", "n": 2, "label": "Un appui remet l'afficheur à 0 (2 fois)"}
+      ]
+    },
+    {
+      "id": "e13", "num": 13, "partie": "p5", "niveau": 3,
+      "titre": "I2C : parler à un capteur",
+      "objectif": "Toutes les secondes, le programme lit par I2C le registre d'identification du capteur BME280 et envoie sa valeur sur l'UART. Le fabricant y a écrit `0x60` : si tu lis `0x60`, la communication I2C fonctionne.",
+      "arduino": "Wire.beginTransmission / Wire.requestFrom",
+      "notions": ["bus I2C", "adresse 7 bits", "registre", "HAL_I2C_Mem_Read", "HAL_OK"],
+      "montage": {
+        "components": [
+          {"id": "bme1", "type": "bme280", "label": "BME280 (I2C1)", "temperature": 23, "humidity": 45, "x": 1060, "y": 230}
+        ],
+        "wires": [
+          {"id": "w1", "from": "bme1.VCC", "to": "P2.5"}, {"id": "w2", "from": "bme1.GND", "to": "P2.1"},
+          {"id": "w3", "from": "bme1.SCL", "to": "P2.23"}, {"id": "w4", "from": "bme1.SDA", "to": "P2.20"}
+        ]
+      },
+      "cubemx": {"i2c1": true, "uart": true},
+      "uart": {
+        "exemple": ["ID = 0x60", "ID = 0x60"],
+        "regles": [
+          "Une ligne par seconde.",
+          "Texte exact : `ID = 0x`, puis la valeur lue en hexadécimal sur 2 chiffres (format `%02X`).",
+          "Si le capteur ne répond pas, la ligne est `Erreur I2C` à la place.",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "Sur un bus I2C, plusieurs composants partagent 2 fils : SCL (l'horloge) et SDA (les données). Chacun a une adresse sur 7 bits ; le BME280 répond à l'adresse `0x76`.",
+        "Les données du capteur sont rangées dans des « registres » numérotés. Le registre `0xD0` contient son identifiant, toujours `0x60`.",
+        "Lire un registre, c'est dire au capteur « je veux le registre 0xD0 », puis lire sa réponse. `HAL_I2C_Mem_Read` fait les deux d'un coup.",
+        "La HAL attend l'adresse décalée d'un bit vers la gauche : `0x76 << 1`. Le dernier bit sert à indiquer s'il s'agit d'une lecture ou d'une écriture.",
+        "Les fonctions de la HAL renvoient un code : `HAL_OK` si tout s'est bien passé. Ici, un autre code veut dire que le capteur n'a pas répondu."
+      ],
+      "fonctions": [
+        {"sig": "HAL_I2C_Mem_Read(&hi2c1, adresse << 1, registre, I2C_MEMADD_SIZE_8BIT, &tampon, nombre, délai_ms)", "role": "lit `nombre` octets à partir de `registre` et les range dans `tampon`. Renvoie `HAL_OK` si le capteur a répondu."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la ligne. `%02X` affiche un nombre en hexadécimal sur 2 chiffres."},
+        {"sig": "HAL_Delay(ms)", "role": "attend le nombre de millisecondes demandé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "3", "items": [
+          "Déclare `uint8_t id = 0;`",
+          "Lis 1 octet du registre `0xD0`, à l'adresse `0x76`, avec `HAL_I2C_Mem_Read` (délai 100 ms).",
+          "Si la fonction renvoie `HAL_OK` : écris et envoie `ID = 0x…` avec la valeur lue.",
+          "Sinon : envoie `Erreur I2C`.",
+          "Attends 1000 ms."
+        ]}
+      ],
+      "indices": [
+        "`if (HAL_I2C_Mem_Read(&hi2c1, 0x76 << 1, 0xD0, I2C_MEMADD_SIZE_8BIT, &id, 1, 100) == HAL_OK) …`",
+        "`snprintf(msg, sizeof msg, \"ID = 0x%02X\\r\\n\", id);`",
+        "Essaie l'adresse `0x77` : le capteur ne répond pas et ton message d'erreur doit apparaître."
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "3", "code": [
+          "uint8_t id = 0;",
+          "char msg[32];",
+          "int n;",
+          "if (HAL_I2C_Mem_Read(&hi2c1, 0x76 << 1, 0xD0, I2C_MEMADD_SIZE_8BIT, &id, 1, 100) == HAL_OK)",
+          "  n = snprintf(msg, sizeof msg, \"ID = 0x%02X\\r\\n\", id);",
+          "else",
+          "  n = snprintf(msg, sizeof msg, \"Erreur I2C\\r\\n\");",
+          "HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "HAL_Delay(1000);"
+        ]}
+      ],
+      "plusLoin": [
+        "Lis la température : écris `0x27` dans le registre `0xF4` (mesures en continu), lis les 3 octets bruts à partir de `0xFA`, puis applique la formule de compensation de la datasheet avec les coefficients `dig_T1` à `dig_T3` (registres `0x88` à `0x8D`). Le programme de démo (`demo/Core/Src/main.c`) le fait.",
+        "Change la température du capteur sur l'établi et vérifie que ta lecture suit."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PB6", "PB9"], "mode": "af", "label": "I2C1 est actif sur PB6 (SCL) et PB9 (SDA)"},
+        {"t": "uart", "re": "^\\s*ID\\s*=\\s*0x60\\s*$", "flags": "i", "format": "ID = 0x60", "label": "« ID = 0x60 » arrive dans la console UART"}
+      ]
+    },
+    {
+      "id": "e14", "num": 14, "partie": "p6", "niveau": 2,
+      "titre": "Ne rater aucun appui (volatile, anti-rebond)",
+      "objectif": "Ton programme est « occupé » : sa boucle attend 500 ms à chaque tour. Malgré ça, aucun appui sur le bouton (PB1) ne doit être raté, même très bref. Une interruption compte les appuis ; la boucle affiche le compteur sur l'UART quand il a changé.",
+      "arduino": "attachInterrupt et une variable volatile",
+      "notions": ["variable partagée", "volatile", "anti-rebond dans l'interruption", "interruption courte"],
+      "montage": {
+        "components": [
+          {"id": "btn1", "type": "button", "label": "Bouton PB1", "x": 190, "y": 300}
+        ],
+        "wires": [
+          {"id": "w1", "from": "btn1.1", "to": "P1.21"}, {"id": "w2", "from": "btn1.2", "to": "P1.23"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PB1", "mode": "exti", "pull": "up", "edge": "falling", "label": "BOUTON"}
+      ], "uart": true},
+      "uart": {
+        "exemple": ["Appuis : 1", "Appuis : 2", "Appuis : 3"],
+        "regles": [
+          "Une ligne seulement quand le nombre d'appuis a changé. Rien sinon.",
+          "Texte exact : `Appuis : ` puis le nombre d'appuis depuis le démarrage.",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "La boucle et l'interruption partagent une variable : l'interruption l'augmente, la boucle la lit. Elle doit donc être globale.",
+        "Elle doit aussi être déclarée `volatile`. Sans ce mot, le compilateur peut garder une copie de la variable dans un registre du processeur et ne jamais voir qu'elle a changé dans l'interruption. `volatile` l'oblige à relire la mémoire à chaque fois.",
+        "Un vrai bouton rebondit : un seul appui peut produire plusieurs fronts en quelques millisecondes, donc plusieurs interruptions. Dans l'interruption, ignore un front s'il arrive moins de 50 ms après le dernier appui compté (`HAL_GetTick()` donne l'heure).",
+        "L'interruption doit rester très courte : elle compte, c'est tout. L'affichage (`snprintf`, `HAL_UART_Transmit`) se fait dans la boucle.",
+        "Pour savoir si le compteur a changé, la boucle retient la dernière valeur affichée et la compare.",
+        "Sur l'établi, fais des appuis brefs, espacés d'au moins une seconde : c'est là qu'une simple lecture dans la boucle échouerait."
+      ],
+      "fonctions": [
+        {"sig": "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)", "role": "appelée à chaque front sur une broche en `GPIO_EXTI` (exercice 7)."},
+        {"sig": "HAL_GetTick()", "role": "millisecondes depuis le démarrage. Utilisable dans une interruption (sa valeur n'avance simplement pas pendant l'interruption)."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la ligne. Pour un `uint32_t` : `%lu` et `(unsigned long)valeur`."},
+        {"sig": "HAL_Delay(ms)", "role": "attend : ici, il simule un programme occupé."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "PV", "items": [
+          "`volatile uint32_t appuis = 0;` : le compteur, modifié par l'interruption.",
+          "`volatile uint32_t dernier_appui = 0;` : l'heure du dernier appui compté (pour l'anti-rebond).",
+          "`uint32_t affiche = 0;` : la dernière valeur affichée par la boucle."
+        ]},
+        {"zone": "3", "items": [
+          "Attends 500 ms (le programme est « occupé »).",
+          "Si `appuis` est différent de `affiche` : recopie `appuis` dans `affiche`, puis écris et envoie la ligne `Appuis : …`."
+        ]},
+        {"zone": "4", "items": [
+          "Écris `HAL_GPIO_EXTI_Callback`. Si `GPIO_Pin` vaut `GPIO_PIN_1` : lis l'heure ; si au moins 50 ms se sont écoulées depuis `dernier_appui`, retiens cette heure et ajoute 1 à `appuis`."
+        ]}
+      ],
+      "indices": [
+        "`uint32_t maintenant = HAL_GetTick(); if (maintenant - dernier_appui >= 50) { dernier_appui = maintenant; appuis++; }`",
+        "Sans `volatile`, le programme peut sembler marcher en mode Debug et échouer quand le compilateur optimise davantage (mode Release)."
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "PV", "code": [
+          "volatile uint32_t appuis = 0;          /* modifie par l'interruption */",
+          "volatile uint32_t dernier_appui = 0;   /* heure du dernier appui compte */",
+          "uint32_t affiche = 0;                  /* derniere valeur affichee */"
+        ]},
+        {"zone": "3", "code": [
+          "HAL_Delay(500);                        /* le programme est \"occupe\" */",
+          "if (appuis != affiche) {",
+          "  affiche = appuis;",
+          "  char msg[32];",
+          "  int n = snprintf(msg, sizeof msg, \"Appuis : %lu\\r\\n\", (unsigned long)affiche);",
+          "  HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "}"
+        ]},
+        {"zone": "4", "code": [
+          "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)",
+          "{",
+          "  if (GPIO_Pin == GPIO_PIN_1) {",
+          "    uint32_t maintenant = HAL_GetTick();",
+          "    if (maintenant - dernier_appui >= 50) {   /* anti-rebond */",
+          "      dernier_appui = maintenant;",
+          "      appuis++;",
+          "    }",
+          "  }",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Mesure la durée de chaque appui : passe PB1 en front montant et descendant (`External Interrupt Mode with Rising/Falling edge trigger detection`), retiens l'heure de l'appui et calcule la durée au relâchement.",
+        "Remplace `HAL_Delay(500)` par `HAL_Delay(5000)` : les appuis restent tous comptés, ils s'affichent juste plus tard."
+      ],
+      "checks": [
+        {"t": "exti", "pin": "PB1", "line": 1, "edge": "falling", "label": "L'interruption de PB1 est prête (EXTI1, front descendant, NVIC)"},
+        {"t": "uart", "re": "^\\s*Appuis\\s*:\\s*\\d+\\s*$", "format": "Appuis : 1", "label": "Les lignes reçues ont le format « Appuis : N »"},
+        {"t": "pressCount", "btn": "btn1", "re": "^\\s*Appuis\\s*:\\s*(\\d+)\\s*$", "once": true, "brief": true, "n": 3, "label": "3 appuis brefs de suite (espacés d'au moins 1 s) : chacun compté une fois"}
+      ]
+    },
+    {
+      "id": "e15", "num": 15, "partie": "p6", "niveau": 2,
+      "titre": "Le timer qui interrompt",
+      "objectif": "La LED LD4 (PD12) change d'état exactement toutes les 500 ms, grâce à un timer matériel (TIM3) qui déclenche une interruption. La boucle `while (1)` ne s'occupe pas de la LED.",
+      "arduino": "une interruption de timer (bibliothèque TimerOne, par exemple)",
+      "notions": ["timer", "prescaler", "période", "HAL_TIM_PeriodElapsedCallback"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"tim": {"n": 3, "psc": 7999, "arr": 499, "clockMHz": 8}},
+      "explications": [
+        "Un timer est un compteur matériel qui avance tout seul, au rythme d'une horloge, sans occuper le processeur. Quand il atteint sa valeur maximale, il repart de 0 et peut déclencher une interruption : c'est l'événement « update ».",
+        "Dans ton projet, l'horloge de TIM3 est de 8 MHz (onglet *Clock Configuration* de CubeMX, case *APB1 Timer clocks*). C'est bien trop rapide : on la divise.",
+        "Le prescaler (PSC) divise l'horloge par PSC + 1. Avec PSC = 7999 : 8 000 000 / 8000 = 1000, le compteur avance de 1 toutes les millisecondes.",
+        "La période (ARR) est la valeur maximale du compteur. Avec ARR = 499, il compte de 0 à 499, soit 500 pas : une interruption toutes les 500 ms.",
+        "La formule générale : durée = (PSC + 1) × (ARR + 1) / fréquence du timer.",
+        "Contrairement à `HAL_Delay`, le timer ne dérive pas : même si la boucle fait autre chose, l'interruption tombe toujours à l'heure."
+      ],
+      "fonctions": [
+        {"sig": "HAL_TIM_Base_Start_IT(&htim3)", "role": "démarre le timer TIM3 avec son interruption « update ». CubeMX a créé la variable `htim3`."},
+        {"sig": "void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)", "role": "c'est toi qui l'écris : la HAL l'appelle à chaque fin de période d'un timer. `htim->Instance` dit lequel (ici `TIM3`)."},
+        {"sig": "HAL_GPIO_TogglePin(port, broche)", "role": "inverse une sortie."}
+      ],
+      "etapes": [
+        {"zone": "2", "items": ["Démarre le timer : `HAL_TIM_Base_Start_IT(&htim3);`"]},
+        {"zone": "3", "items": ["Rien d'obligatoire : la boucle peut rester vide. Pour te convaincre que le timer travaille seul, mets-y un `HAL_Delay(3000);`."]},
+        {"zone": "4", "items": [
+          "Écris `void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)`.",
+          "Dedans : si `htim->Instance` vaut `TIM3`, bascule PD12."
+        ]}
+      ],
+      "indices": [
+        "`if (htim->Instance == TIM3) HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);`",
+        "La LED ne clignote pas ? Vérifie dans CubeMX que `TIM3 global interrupt` est coché dans l'onglet *NVIC Settings* de TIM3, et que `HAL_TIM_Base_Start_IT` (avec `_IT`) est bien appelé."
+      ],
+      "solution": [
+        {"zone": "2", "code": ["HAL_TIM_Base_Start_IT(&htim3);   /* demarre TIM3 et son interruption */"]},
+        {"zone": "3", "code": ["HAL_Delay(3000);                 /* la boucle fait autre chose : le timer s'en moque */"]},
+        {"zone": "4", "code": [
+          "void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)",
+          "{",
+          "  if (htim->Instance == TIM3)        /* fin de periode de TIM3 : toutes les 500 ms */",
+          "    HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12);",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Fais clignoter LD5 (PD14) deux fois moins vite avec le même timer : un compteur dans l'interruption, et on bascule LD5 une fois sur deux.",
+        "Change seulement ARR à 99 : la LED bascule toutes les 100 ms. Calcule d'abord, vérifie ensuite."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PD12"], "mode": "out", "label": "PD12 est une sortie"},
+        {"t": "irq", "irq": 29, "name": "TIM3 global interrupt", "where": "l'onglet NVIC Settings de TIM3", "label": "L'interruption de TIM3 est activée dans le NVIC"},
+        {"t": "blink", "pin": "PD12", "half": [420, 580], "edges": 8, "label": "LD4 change d'état toutes les 500 ms (± 80 ms)"}
+      ]
+    },
+    {
+      "id": "e16", "num": 16, "partie": "p6", "niveau": 3,
+      "titre": "Des commandes par l'UART (réception en interruption)",
+      "objectif": "Le programme obéit à des lettres tapées dans la console de l'établi : `v` inverse la LED verte LD4 (PD12), `r` inverse la LED rouge LD5 (PD14), `?` répond par l'état des deux LED. Chaque caractère reçu déclenche une interruption.",
+      "arduino": "Serial.read() avec Serial.available()",
+      "notions": ["réception UART", "HAL_UART_Receive_IT", "HAL_UART_RxCpltCallback", "drapeau volatile"],
+      "montage": {"components": [], "wires": []},
+      "cubemx": {"uart": true, "uartIrq": true},
+      "uart": {
+        "exemple": ["LD4=0 LD5=0", "LD4=1 LD5=0", "LD4=1 LD5=1"],
+        "regles": [
+          "Une ligne seulement en réponse à `?`. Les commandes `v` et `r` ne répondent rien.",
+          "Texte exact : `LD4=`, l'état de PD12 (0 ou 1), un espace, `LD5=`, l'état de PD14.",
+          "Chaque ligne se termine par `\\r\\n`.",
+          "Pour tester : tape la lettre dans la zone « Envoyer au programme » sous la console, puis Entrée (case `+ \\r\\n` décochée)."
+        ]
+      },
+      "explications": [
+        "Lire l'UART en boucle (scrutation) bloque le programme, ou rate des caractères quand il est occupé. En interruption, le matériel prévient dès qu'un caractère est arrivé.",
+        "`HAL_UART_Receive_IT(&huart2, &octet, 1)` demande : « préviens-moi quand 1 caractère sera arrivé, et range-le dans `octet` ». La fonction rend la main tout de suite.",
+        "Quand le caractère arrive, la HAL appelle `HAL_UART_RxCpltCallback`. La réception est alors terminée : pour recevoir le caractère suivant, il faut rappeler `HAL_UART_Receive_IT` dans ce callback.",
+        "Bonne pratique : le callback ne fait que noter la commande (dans une variable `volatile`) et lever un drapeau. La boucle traite la commande : allumer une LED, envoyer une réponse.",
+        "Sans interruption USART2 activée dans le NVIC de CubeMX, le callback n'est jamais appelé."
+      ],
+      "fonctions": [
+        {"sig": "HAL_UART_Receive_IT(&huart2, &octet, 1)", "role": "lance la réception de 1 caractère en interruption, dans la variable `uint8_t octet`."},
+        {"sig": "void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)", "role": "c'est toi qui l'écris : appelée quand la réception est terminée. `huart->Instance` dit quelle liaison (ici `USART2`)."},
+        {"sig": "HAL_GPIO_TogglePin / HAL_GPIO_ReadPin", "role": "inverser une LED, lire son état (`HAL_GPIO_ReadPin` marche aussi sur une sortie)."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la réponse."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "PV", "items": [
+          "`uint8_t octet;` : où la HAL range le caractère reçu.",
+          "`volatile uint8_t commande = 0;` : la dernière commande, `0` s'il n'y en a pas à traiter."
+        ]},
+        {"zone": "2", "items": ["Lance la première réception : `HAL_UART_Receive_IT(&huart2, &octet, 1);`"]},
+        {"zone": "3", "items": [
+          "Si `commande` n'est pas 0 : recopie-la dans une variable locale `c`, puis remets `commande` à 0.",
+          "Si `c` vaut `'v'` : bascule PD12. Si `c` vaut `'r'` : bascule PD14.",
+          "Si `c` vaut `'?'` : lis PD12 et PD14, puis écris et envoie la ligne `LD4=… LD5=…`."
+        ]},
+        {"zone": "4", "items": [
+          "Écris `void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)`.",
+          "Dedans : si `huart->Instance` vaut `USART2`, recopie `octet` dans `commande`, puis relance `HAL_UART_Receive_IT(&huart2, &octet, 1);`"
+        ]}
+      ],
+      "indices": [
+        "`switch (c) { case 'v': … break; case 'r': … break; case '?': … break; }`",
+        "`snprintf(msg, sizeof msg, \"LD4=%d LD5=%d\\r\\n\", HAL_GPIO_ReadPin(GPIOD, GPIO_PIN_12), HAL_GPIO_ReadPin(GPIOD, GPIO_PIN_14));`",
+        "Ça marche une seule fois ? Tu as oublié de relancer `HAL_UART_Receive_IT` dans le callback."
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "PV", "code": [
+          "uint8_t octet;                   /* caractere recu par la HAL */",
+          "volatile uint8_t commande = 0;   /* derniere commande, 0 = rien a faire */"
+        ]},
+        {"zone": "2", "code": ["HAL_UART_Receive_IT(&huart2, &octet, 1);   /* attend le 1er caractere */"]},
+        {"zone": "3", "code": [
+          "if (commande != 0) {",
+          "  uint8_t c = commande;",
+          "  commande = 0;",
+          "  switch (c) {",
+          "    case 'v': HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_12); break;",
+          "    case 'r': HAL_GPIO_TogglePin(GPIOD, GPIO_PIN_14); break;",
+          "    case '?': {",
+          "      char msg[32];",
+          "      int n = snprintf(msg, sizeof msg, \"LD4=%d LD5=%d\\r\\n\",",
+          "                       HAL_GPIO_ReadPin(GPIOD, GPIO_PIN_12), HAL_GPIO_ReadPin(GPIOD, GPIO_PIN_14));",
+          "      HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "      break;",
+          "    }",
+          "  }",
+          "}"
+        ]},
+        {"zone": "4", "code": [
+          "void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)",
+          "{",
+          "  if (huart->Instance == USART2) {",
+          "    commande = octet;                          /* note la commande, la boucle la traitera */",
+          "    HAL_UART_Receive_IT(&huart2, &octet, 1);   /* et attend le caractere suivant */",
+          "  }",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Ajoute `b` pour la LED bleue LD6 (PD15) et `0` pour tout éteindre.",
+        "Reçois des mots entiers : accumule les caractères dans un tableau jusqu'au `\\n` (coche `+ \\r\\n` dans la console), puis compare avec `strcmp` : `ON`, `OFF`…"
+      ],
+      "checks": [
+        {"t": "irq", "irq": 38, "name": "USART2 global interrupt", "where": "l'onglet NVIC Settings de USART2", "label": "L'interruption de l'USART2 est activée dans le NVIC"},
+        {"t": "rxToggle", "ch": "v", "pin": "PD12", "n": 2, "label": "Envoyer « v » inverse LD4 (2 fois de suite)"},
+        {"t": "rxToggle", "ch": "r", "pin": "PD14", "n": 2, "label": "Envoyer « r » inverse LD5 (2 fois de suite)"},
+        {"t": "rxReply", "ch": "?", "re": "^\\s*LD4=([01]) LD5=([01])\\s*$", "pins": ["PD12", "PD14"], "format": "LD4=1 LD5=0", "n": 2, "label": "Envoyer « ? » renvoie l'état exact des 2 LED (2 fois)"}
+      ]
+    },
+    {
+      "id": "e17", "num": 17, "partie": "p7", "niveau": 3,
+      "titre": "Dessiner sur un écran SPI",
+      "objectif": "Sur l'écran couleur (240 × 240 pixels, contrôleur ST7789 sur le bus SPI1), dessine un fond bleu, un carré rouge de 80 × 80 au centre (de x = 80 à 159, de y = 80 à 159) et une bande verte en bas (de y = 200 à 239, sur toute la largeur).",
+      "arduino": "SPI.transfer() et une bibliothèque d'écran (Adafruit_ST7789)",
+      "notions": ["bus SPI", "commande / donnée (DC)", "couleur RGB565", "octet de poids fort d'abord"],
+      "montage": {
+        "components": [
+          {"id": "lcd1", "type": "st7789", "label": "Écran SPI1", "height": 240, "x": 220, "y": 60}
+        ],
+        "wires": [
+          {"id": "w1", "from": "lcd1.GND", "to": "P1.5"}, {"id": "w2", "from": "lcd1.VCC", "to": "P1.3"},
+          {"id": "w3", "from": "lcd1.SCL", "to": "P1.15"}, {"id": "w4", "from": "lcd1.SDA", "to": "P1.17"},
+          {"id": "w5", "from": "lcd1.RES", "to": "P1.19"}, {"id": "w6", "from": "lcd1.DC", "to": "P1.20"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PC4", "mode": "out", "label": "LCD_DC"},
+        {"pin": "PC5", "mode": "out", "label": "LCD_RES"}
+      ], "spi1": true},
+      "explications": [
+        "Le bus SPI envoie des octets un par un sur 2 fils : une horloge (SCK, ici PA5) et les données (MOSI, ici PA7). La variable `hspi1` représente SPI1.",
+        "L'écran reçoit deux sortes d'octets : des commandes (« voici la zone où je vais dessiner », « allume-toi ») et des données (les paramètres des commandes, les pixels). Une broche dit lequel des deux on envoie : DC (PC4). DC = 0 : commande ; DC = 1 : données.",
+        "Avant de dessiner, l'écran doit être initialisé par une suite de commandes fixée par la documentation du ST7789 : elle est donnée dans « Point de départ ».",
+        "Pour dessiner un rectangle : la commande `0x2A` (CASET) donne les colonnes de début et de fin, `0x2B` (RASET) les lignes de début et de fin, puis `0x2C` (RAMWR) annonce les pixels. On envoie ensuite largeur × hauteur pixels, ligne par ligne.",
+        "Chaque coordonnée s'envoie sur 2 octets, poids fort d'abord : x = 159 donne `0x00`, `0x9F`.",
+        "Une couleur tient sur 16 bits (format RGB565) : 5 bits de rouge, 6 de vert, 5 de bleu. Rouge = `0xF800`, vert = `0x07E0`, bleu = `0x001F`, noir = `0x0000`, blanc = `0xFFFF`. On envoie l'octet de poids fort d'abord : `couleur >> 8`, puis `couleur & 0xFF`.",
+        "Envoyer les pixels un par un serait lent : prépare une ligne entière dans un tableau (2 octets par pixel), puis envoie ce tableau une fois par ligne."
+      ],
+      "fonctions": [
+        {"sig": "HAL_SPI_Transmit(&hspi1, (uint8_t *)tampon, nombre, délai_ms)", "role": "envoie `nombre` octets sur SPI1. `délai_ms` : 100 suffit."},
+        {"sig": "HAL_GPIO_WritePin(port, broche, état)", "role": "règle DC (PC4) et RES (PC5)."},
+        {"sig": "HAL_Delay(ms)", "role": "les pauses demandées par l'écran pendant l'initialisation."}
+      ],
+      "etapes": [
+        {"zone": "PD", "items": ["Donne un nom aux couleurs : `#define BLEU 0x001F`, `#define ROUGE 0xF800`, `#define VERT 0x07E0`."]},
+        {"zone": "0", "items": [
+          "`static void lcd_commande(uint8_t cmd)` : met DC à 0, puis envoie l'octet `cmd` sur SPI1.",
+          "`static void lcd_donnees(const uint8_t *data, uint16_t n)` : met DC à 1, puis envoie les `n` octets de `data`.",
+          "`static void lcd_init(void)` : recopie celle du « Point de départ ».",
+          "`static void lcd_rectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t couleur)` : envoie CASET (x à x + w − 1), RASET (y à y + h − 1), RAMWR ; remplis un tableau `ligne` de `w` pixels de `couleur` ; envoie-le `h` fois."
+        ]},
+        {"zone": "2", "items": [
+          "Appelle `lcd_init();`",
+          "Dessine dans l'ordre : le fond bleu (0, 0, 240, 240), le carré rouge (80, 80, 80, 80), la bande verte (0, 200, 240, 40)."
+        ]},
+        {"zone": "3", "items": ["Rien : l'écran garde son image tout seul."]}
+      ],
+      "squelette": [
+        {"zone": "0", "code": [
+          "static void lcd_init(void)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_RESET);   /* RES = 0 : reset materiel */",
+          "  HAL_Delay(10);",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_SET);",
+          "  HAL_Delay(120);",
+          "  lcd_commande(0x01); HAL_Delay(150);                     /* SWRESET : reset logiciel */",
+          "  lcd_commande(0x11); HAL_Delay(120);                     /* SLPOUT : sortie de veille */",
+          "  uint8_t format = 0x55;",
+          "  lcd_commande(0x3A); lcd_donnees(&format, 1);            /* COLMOD : 16 bits par pixel */",
+          "  uint8_t sens = 0x00;",
+          "  lcd_commande(0x36); lcd_donnees(&sens, 1);              /* MADCTL : sens d'ecriture normal */",
+          "  lcd_commande(0x29);                                     /* DISPON : allume l'affichage */",
+          "}"
+        ]}
+      ],
+      "indices": [
+        "`HAL_GPIO_WritePin(GPIOC, GPIO_PIN_4, GPIO_PIN_RESET); HAL_SPI_Transmit(&hspi1, &cmd, 1, 100);`",
+        "CASET : `uint8_t z[4] = { x >> 8, x & 0xFF, (x + w - 1) >> 8, (x + w - 1) & 0xFF }; lcd_commande(0x2A); lcd_donnees(z, 4);`",
+        "La ligne de pixels : `static uint8_t ligne[240 * 2];` puis, pour chaque pixel `i`, `ligne[2 * i] = couleur >> 8; ligne[2 * i + 1] = couleur & 0xFF;`",
+        "L'écran reste noir ? Vérifie l'ordre : `lcd_init()` avant de dessiner, et DC à 0 pour les commandes, à 1 pour les données."
+      ],
+      "solution": [
+        {"zone": "PD", "code": ["#define BLEU   0x001F", "#define ROUGE  0xF800", "#define VERT   0x07E0"]},
+        {"zone": "0", "code": [
+          "static void lcd_commande(uint8_t cmd)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_4, GPIO_PIN_RESET);   /* DC = 0 : commande */",
+          "  HAL_SPI_Transmit(&hspi1, &cmd, 1, 100);",
+          "}",
+          "",
+          "static void lcd_donnees(const uint8_t *data, uint16_t n)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_4, GPIO_PIN_SET);     /* DC = 1 : donnees */",
+          "  HAL_SPI_Transmit(&hspi1, (uint8_t *)data, n, 100);",
+          "}",
+          "",
+          "static void lcd_init(void)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_RESET);   /* RES = 0 : reset materiel */",
+          "  HAL_Delay(10);",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_SET);",
+          "  HAL_Delay(120);",
+          "  lcd_commande(0x01); HAL_Delay(150);                     /* SWRESET : reset logiciel */",
+          "  lcd_commande(0x11); HAL_Delay(120);                     /* SLPOUT : sortie de veille */",
+          "  uint8_t format = 0x55;",
+          "  lcd_commande(0x3A); lcd_donnees(&format, 1);            /* COLMOD : 16 bits par pixel */",
+          "  uint8_t sens = 0x00;",
+          "  lcd_commande(0x36); lcd_donnees(&sens, 1);              /* MADCTL : sens d'ecriture normal */",
+          "  lcd_commande(0x29);                                     /* DISPON : allume l'affichage */",
+          "}",
+          "",
+          "static void lcd_rectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t couleur)",
+          "{",
+          "  uint8_t z[4];",
+          "  z[0] = x >> 8; z[1] = x & 0xFF; z[2] = (x + w - 1) >> 8; z[3] = (x + w - 1) & 0xFF;",
+          "  lcd_commande(0x2A); lcd_donnees(z, 4);                  /* CASET : colonnes x .. x+w-1 */",
+          "  z[0] = y >> 8; z[1] = y & 0xFF; z[2] = (y + h - 1) >> 8; z[3] = (y + h - 1) & 0xFF;",
+          "  lcd_commande(0x2B); lcd_donnees(z, 4);                  /* RASET : lignes y .. y+h-1 */",
+          "  lcd_commande(0x2C);                                     /* RAMWR : les pixels suivent */",
+          "  static uint8_t ligne[240 * 2];",
+          "  for (uint16_t i = 0; i < w; i++) {",
+          "    ligne[2 * i] = couleur >> 8;                          /* poids fort d'abord */",
+          "    ligne[2 * i + 1] = couleur & 0xFF;",
+          "  }",
+          "  for (uint16_t j = 0; j < h; j++)",
+          "    lcd_donnees(ligne, w * 2);",
+          "}"
+        ]},
+        {"zone": "2", "code": [
+          "lcd_init();",
+          "lcd_rectangle(0, 0, 240, 240, BLEU);     /* fond */",
+          "lcd_rectangle(80, 80, 80, 80, ROUGE);    /* carre au centre */",
+          "lcd_rectangle(0, 200, 240, 40, VERT);    /* bande du bas */"
+        ]}
+      ],
+      "plusLoin": [
+        "Écris `lcd_pixel(x, y, couleur)` (un rectangle de 1 × 1), puis trace une diagonale.",
+        "Affiche une barre qui suit le potentiomètre (exercice 8) : sa largeur vaut `pot * 240 / 4095`. Redessine seulement ce qui change, sinon l'écran clignote."
+      ],
+      "checks": [
+        {"t": "mode", "pins": ["PA5", "PA7"], "mode": "af", "label": "SPI1 est actif sur PA5 (SCK) et PA7 (MOSI)"},
+        {"t": "mode", "pins": ["PC4", "PC5"], "mode": "out", "label": "PC4 (DC) et PC5 (RES) sont des sorties"},
+        {"t": "screen", "comp": "lcd1", "tol": 48, "points": [
+          {"x": 10, "y": 10, "rgb": [0, 0, 255], "what": "le fond (bleu)"},
+          {"x": 60, "y": 120, "rgb": [0, 0, 255], "what": "le fond à gauche du carré (bleu)"},
+          {"x": 120, "y": 120, "rgb": [255, 0, 0], "what": "le centre du carré (rouge)"},
+          {"x": 120, "y": 225, "rgb": [0, 255, 0], "what": "la bande du bas (verte)"}
+        ], "label": "L'écran montre le fond bleu, le carré rouge au centre et la bande verte en bas"}
+      ]
+    },
+    {
+      "id": "e18", "num": 18, "partie": "p7", "niveau": 3,
+      "titre": "Écran tactile : dessiner du doigt",
+      "objectif": "Sur un écran noir, chaque fois que le doigt touche l'écran ou se déplace dessus, le programme dessine un carré blanc de 6 × 6 pixels à cet endroit et envoie la position sur l'UART. Le contrôleur tactile (FT5336, en I2C) prévient par une interruption sur PB0.",
+      "arduino": "un écran tactile capacitif (bibliothèque Adafruit_FT6206)",
+      "notions": ["contrôleur tactile", "ligne d'interruption", "I2C après interruption", "drapeau volatile"],
+      "montage": {
+        "components": [
+          {"id": "tft1", "type": "touch", "label": "Écran tactile", "height": 240, "x": 150, "y": 40}
+        ],
+        "wires": [
+          {"id": "w1", "from": "tft1.GND", "to": "P1.5"}, {"id": "w2", "from": "tft1.VCC", "to": "P1.3"},
+          {"id": "w3", "from": "tft1.SCL", "to": "P1.15"}, {"id": "w4", "from": "tft1.SDA", "to": "P1.17"},
+          {"id": "w5", "from": "tft1.RES", "to": "P1.19"}, {"id": "w6", "from": "tft1.DC", "to": "P1.20"},
+          {"id": "w7", "from": "tft1.TSCL", "to": "P2.23"}, {"id": "w8", "from": "tft1.TSDA", "to": "P2.20"},
+          {"id": "w9", "from": "tft1.INT", "to": "P1.22"}
+        ]
+      },
+      "cubemx": {"gpio": [
+        {"pin": "PC4", "mode": "out", "label": "LCD_DC"},
+        {"pin": "PC5", "mode": "out", "label": "LCD_RES"},
+        {"pin": "PB0", "mode": "exti", "pull": "up", "edge": "falling", "label": "TOUCH_INT"}
+      ], "spi1": true, "i2c1": true, "uart": true},
+      "uart": {
+        "exemple": ["Touch x=120 y=80", "Touch x=121 y=83", "Touch x=125 y=90"],
+        "regles": [
+          "Une ligne à chaque interruption où un doigt est sur l'écran (appui et déplacements). Rien au relâchement.",
+          "Texte exact : `Touch x=`, la colonne, ` y=`, la ligne, en pixels (0 à 239).",
+          "Chaque ligne se termine par `\\r\\n`."
+        ]
+      },
+      "explications": [
+        "C'est le fonctionnement de la plupart des écrans tactiles, et des contrôleurs tactiles de ST : un circuit à part mesure le doigt et le microcontrôleur le lit par I2C. Pour ne pas l'interroger sans arrêt, le contrôleur envoie une impulsion sur sa broche INT à chaque événement (appui, déplacement, relâchement).",
+        "Le FT5336 répond à l'adresse I2C `0x38`. Ses registres : `0x02` (TD_STATUS) donne le nombre de doigts posés (4 bits de poids faible). À partir de `0x03`, 4 octets donnent la position du 1er doigt : XH, XL, YH, YL.",
+        "Seuls les 4 bits de poids faible de XH et YH comptent : x = ((XH & 0x0F) << 8) | XL, et pareil pour y. Les bits de poids fort de XH disent s'il s'agit d'un appui ou d'un relâchement.",
+        "Lis chaque registre séparément (1 octet à la fois). Un vrai FT5336 accepte aussi de lire les 4 octets d'un coup, mais pas le modèle de Renode : il renverrait 4 fois le premier octet, et tu lirais toujours x = 128, y = 128.",
+        "Ne lis pas l'I2C dans l'interruption : c'est lent, et les fonctions I2C de la HAL utilisent `HAL_GetTick()` pour leurs délais, qui n'avance pas pendant une interruption. L'interruption lève seulement un drapeau `volatile` ; la boucle lit le contrôleur et dessine.",
+        "L'écran se pilote comme à l'exercice 17 : reprends tes fonctions `lcd_…`.",
+        "Sur l'établi, la souris joue le doigt : clique sur l'écran, ou clique et glisse pour dessiner."
+      ],
+      "fonctions": [
+        {"sig": "HAL_I2C_Mem_Read(&hi2c1, 0x38 << 1, registre, I2C_MEMADD_SIZE_8BIT, &valeur, 1, 100)", "role": "lit 1 octet d'un registre du contrôleur tactile (exercice 13)."},
+        {"sig": "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)", "role": "appelée à chaque impulsion sur INT (ici `GPIO_PIN_0`)."},
+        {"sig": "lcd_init / lcd_rectangle", "role": "tes fonctions de l'exercice 17."},
+        {"sig": "snprintf + HAL_UART_Transmit", "role": "écrire puis envoyer la position."}
+      ],
+      "etapes": [
+        {"zone": "Includes", "items": ["Ajoute `#include <stdio.h>`."]},
+        {"zone": "PD", "items": ["`#define NOIR 0x0000` et `#define BLANC 0xFFFF`."]},
+        {"zone": "PV", "items": ["`volatile uint8_t touche = 0;` : levé par l'interruption, baissé par la boucle."]},
+        {"zone": "0", "items": [
+          "Tes 4 fonctions `lcd_commande`, `lcd_donnees`, `lcd_init`, `lcd_rectangle` de l'exercice 17.",
+          "Une 5e : `static uint8_t tactile_lire(uint8_t registre)`, qui lit 1 octet de ce registre du contrôleur tactile et le renvoie."
+        ]},
+        {"zone": "2", "items": ["`lcd_init();` puis un fond noir : `lcd_rectangle(0, 0, 240, 240, NOIR);`"]},
+        {"zone": "3", "items": [
+          "Si `touche` vaut 1 : remets-le à 0.",
+          "Lis le registre `0x02` (nombre de doigts, 4 bits de poids faible).",
+          "S'il y a au moins un doigt : lis les registres `0x03`, `0x04`, `0x05` et `0x06` un par un, et calcule `x` et `y`.",
+          "Dessine un carré blanc de 6 × 6 autour du point : coin en (x − 3, y − 3), sans sortir de l'écran (entre 0 et 234).",
+          "Envoie la ligne `Touch x=… y=…` avec les valeurs de `x` et `y` lues."
+        ]},
+        {"zone": "4", "items": ["`HAL_GPIO_EXTI_Callback` : si `GPIO_Pin` vaut `GPIO_PIN_0`, mets `touche` à 1. Rien d'autre."]}
+      ],
+      "indices": [
+        "`uint8_t valeur = 0; HAL_I2C_Mem_Read(&hi2c1, 0x38 << 1, registre, I2C_MEMADD_SIZE_8BIT, &valeur, 1, 100); return valeur;`",
+        "`uint16_t x = ((tactile_lire(0x03) & 0x0F) << 8) | tactile_lire(0x04);` et pareil pour `y` avec `0x05` et `0x06`.",
+        "`uint16_t x0 = x < 3 ? 0 : (x > 236 ? 234 : x - 3);` pour que le carré reste dans l'écran.",
+        "Rien ne se passe ? Vérifie `EXTI line0 interrupt` dans le NVIC, et que `stm32f4xx_it.c` contient `EXTI0_IRQHandler`."
+      ],
+      "solution": [
+        {"zone": "Includes", "code": ["#include <stdio.h>"]},
+        {"zone": "PD", "code": ["#define NOIR   0x0000", "#define BLANC  0xFFFF"]},
+        {"zone": "PV", "code": ["volatile uint8_t touche = 0;   /* leve par l'interruption du tactile */"]},
+        {"zone": "0", "code": [
+          "static void lcd_commande(uint8_t cmd)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_4, GPIO_PIN_RESET);   /* DC = 0 : commande */",
+          "  HAL_SPI_Transmit(&hspi1, &cmd, 1, 100);",
+          "}",
+          "",
+          "static void lcd_donnees(const uint8_t *data, uint16_t n)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_4, GPIO_PIN_SET);     /* DC = 1 : donnees */",
+          "  HAL_SPI_Transmit(&hspi1, (uint8_t *)data, n, 100);",
+          "}",
+          "",
+          "static void lcd_init(void)",
+          "{",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_RESET);",
+          "  HAL_Delay(10);",
+          "  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_5, GPIO_PIN_SET);",
+          "  HAL_Delay(120);",
+          "  lcd_commande(0x01); HAL_Delay(150);",
+          "  lcd_commande(0x11); HAL_Delay(120);",
+          "  uint8_t format = 0x55;",
+          "  lcd_commande(0x3A); lcd_donnees(&format, 1);",
+          "  uint8_t sens = 0x00;",
+          "  lcd_commande(0x36); lcd_donnees(&sens, 1);",
+          "  lcd_commande(0x29);",
+          "}",
+          "",
+          "static void lcd_rectangle(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t couleur)",
+          "{",
+          "  uint8_t z[4];",
+          "  z[0] = x >> 8; z[1] = x & 0xFF; z[2] = (x + w - 1) >> 8; z[3] = (x + w - 1) & 0xFF;",
+          "  lcd_commande(0x2A); lcd_donnees(z, 4);",
+          "  z[0] = y >> 8; z[1] = y & 0xFF; z[2] = (y + h - 1) >> 8; z[3] = (y + h - 1) & 0xFF;",
+          "  lcd_commande(0x2B); lcd_donnees(z, 4);",
+          "  lcd_commande(0x2C);",
+          "  static uint8_t ligne[240 * 2];",
+          "  for (uint16_t i = 0; i < w; i++) {",
+          "    ligne[2 * i] = couleur >> 8;",
+          "    ligne[2 * i + 1] = couleur & 0xFF;",
+          "  }",
+          "  for (uint16_t j = 0; j < h; j++)",
+          "    lcd_donnees(ligne, w * 2);",
+          "}",
+          "",
+          "static uint8_t tactile_lire(uint8_t registre)",
+          "{",
+          "  uint8_t valeur = 0;",
+          "  HAL_I2C_Mem_Read(&hi2c1, 0x38 << 1, registre, I2C_MEMADD_SIZE_8BIT, &valeur, 1, 100);",
+          "  return valeur;",
+          "}"
+        ]},
+        {"zone": "2", "code": ["lcd_init();", "lcd_rectangle(0, 0, 240, 240, NOIR);"]},
+        {"zone": "3", "code": [
+          "if (touche) {",
+          "  touche = 0;",
+          "  if ((tactile_lire(0x02) & 0x0F) >= 1) {                          /* TD_STATUS : un doigt est pose */",
+          "    uint16_t x = ((tactile_lire(0x03) & 0x0F) << 8) | tactile_lire(0x04);   /* XH, XL */",
+          "    uint16_t y = ((tactile_lire(0x05) & 0x0F) << 8) | tactile_lire(0x06);   /* YH, YL */",
+          "    uint16_t x0 = x < 3 ? 0 : (x > 236 ? 234 : x - 3);",
+          "    uint16_t y0 = y < 3 ? 0 : (y > 236 ? 234 : y - 3);",
+          "    lcd_rectangle(x0, y0, 6, 6, BLANC);",
+          "    char msg[32];",
+          "    int n = snprintf(msg, sizeof msg, \"Touch x=%u y=%u\\r\\n\", x, y);",
+          "    HAL_UART_Transmit(&huart2, (uint8_t *)msg, n, 100);",
+          "  }",
+          "}"
+        ]},
+        {"zone": "4", "code": [
+          "void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)",
+          "{",
+          "  if (GPIO_Pin == GPIO_PIN_0)   /* impulsion sur INT : le tactile a quelque chose a dire */",
+          "    touche = 1;",
+          "}"
+        ]}
+      ],
+      "plusLoin": [
+        "Un bouton « effacer » : un rectangle gris dans un coin ; si on le touche, l'écran redevient noir.",
+        "Une palette de 3 couleurs en haut de l'écran : toucher une couleur la choisit pour la suite du dessin.",
+        "Le contrôleur sait suivre plusieurs doigts : TD_STATUS vaut 2 avec 2 doigts, et le 2e doigt est décrit à partir du registre `0x09`."
+      ],
+      "checks": [
+        {"t": "exti", "pin": "PB0", "line": 0, "edge": "falling", "label": "L'interruption de PB0 (INT du tactile) est prête : EXTI0, front descendant, NVIC"},
+        {"t": "uart", "re": "^\\s*Touch x=\\d+ y=\\d+\\s*$", "format": "Touch x=120 y=80", "label": "Les lignes reçues ont le format « Touch x=… y=… »"},
+        {"t": "touchUart", "comp": "tft1", "re": "^\\s*Touch x=(\\d+) y=(\\d+)\\s*$", "tol": 3, "n": 2, "label": "La position envoyée est celle du doigt (touche 2 endroits différents)"},
+        {"t": "touchDraw", "comp": "tft1", "n": 2, "label": "Un point blanc apparaît là où le doigt a touché (2 endroits)"}
+      ]
+    }
+  ]
+}

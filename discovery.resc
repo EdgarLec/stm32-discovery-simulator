@@ -1,0 +1,7 @@
+:name: STM32F4 Discovery + visualisation web
+:description: Construit la carte et ses composants (config.json), lance le programme et affiche tout sur http://localhost:8000
+
+# Le plugin cree lui-meme la machine "discovery" a partir de config.json :
+# carte, composants (LED, boutons, potentiometres, capteur, ecran) et programme .elf.
+include $ORIGIN/vis_discovery.py
+serveVisualization 8000

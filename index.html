@@ -1,0 +1,1731 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Établi STM32F4 Discovery</title>
+<style>
+  :root {
+    --bg: #eef0f3; --panel: #ffffff; --panel2: #f7f8fa; --text: #1d2430; --muted: #5d6777; --border: #dde1e7;
+    --accent: #2563eb; --accent-soft: #dbeafe; --ok: #16a34a; --ko: #dc2626; --warn: #d97706;
+    --pcb: #1f4f5c; --pcb-edge: #163a44; --silk: #e8f1f2; --chip: #22262b;
+    --m-in: #f8fafc; --m-out: #93c5fd; --m-af: #c4b5fd; --m-an: #fdba74;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text);
+    display: grid; grid-template-rows: auto minmax(0, 1fr) auto; font-size: 14px; }
+  button, select, input { font: inherit; color: inherit; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel);
+    border-radius: 8px; padding: 6px 11px; cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: #a9b2bf; background: #fafbfc; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.ghost { border-color: transparent; background: transparent; }
+  .btn.ghost:hover { background: #eef1f5; }
+  .btn.danger { color: var(--ko); }
+  .btn.small { padding: 3px 8px; font-size: 13px; }
+  .btn.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 6px 0 0; }
+  kbd { font: 12px Consolas, monospace; background: #eef1f5; border: 1px solid #d5dae1; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+
+  /* barre du haut */
+  .topbar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 8px 14px; background: var(--panel);
+    border-bottom: 1px solid var(--border); position: relative; z-index: 5; }
+  .brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; margin-right: 4px; }
+  .brand svg { flex: none; }
+  .group { display: flex; align-items: center; gap: 6px; }
+  .sep { width: 1px; align-self: stretch; background: var(--border); margin: 2px 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 999px; background: #fef2f2; color: #991b1b; font-size: 13px; font-weight: 600; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.run { background: #dcfce7; color: #166534; }
+  .pill.wait { background: #fef3c7; color: #92400e; }
+  .spacer { flex: 1; }
+  .menu { position: relative; }
+  .menu > .btn b { font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .pop { position: absolute; top: calc(100% + 6px); left: 0; width: 340px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: 0 12px 32px rgba(15, 23, 42, .16); padding: 12px; display: none; z-index: 20; }
+  .pop.right { left: auto; right: 0; }
+  .menu.open .pop { display: block; }
+  .pop h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row input[type=text] { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .mono { font-family: Consolas, monospace; font-size: 12px; }
+  .list { margin-top: 10px; max-height: 240px; overflow: auto; border-top: 1px solid var(--border); }
+  .list .item { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid #f0f2f5; }
+  .list .item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list .item.current span { font-weight: 600; }
+
+  /* zone principale */
+  .main { display: grid; grid-template-columns: 190px minmax(0, 1fr) 330px; min-height: 0; }
+  .library { background: var(--panel); border-right: 1px solid var(--border); padding: 12px; overflow: auto; }
+  .library h2, .inspector h2 { font-size: 12px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .lib-item { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px; margin-bottom: 6px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--panel); cursor: grab; touch-action: none; user-select: none; }
+  .lib-item:hover { border-color: var(--accent); background: #f8fbff; }
+  .lib-item:active { cursor: grabbing; }
+  .lib-item svg { flex: none; }
+  .lib-item b { display: block; font-size: 13px; }
+  .lib-item small { color: var(--muted); font-size: 12px; }
+  .ghost-part { position: fixed; pointer-events: none; z-index: 30; padding: 6px 10px; border-radius: 8px; background: var(--accent);
+    color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 8px 20px rgba(37, 99, 235, .35); transform: translate(-50%, -50%); }
+
+  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg); }
+  svg#bench { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: default; }
+  svg#bench.panning { cursor: grabbing; }
+  .stage-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 4px; box-shadow: 0 4px 12px rgba(15, 23, 42, .08); }
+  .legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: calc(100% - 200px);
+    background: rgba(255,255,255,.92); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; font-size: 12px; color: var(--muted);
+    pointer-events: none; }
+  .legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px;
+    border: 1px solid #b7c0cc; background: var(--sw); }
+  .legend .lv::before { border-radius: 50%; width: 8px; height: 8px; background: #22c55e; border: 0; vertical-align: 0; }
+  .banner { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #1e3a8a; color: #fff; border-radius: 10px;
+    padding: 8px 14px; font-size: 13px; box-shadow: 0 8px 24px rgba(30, 58, 138, .3); display: none; max-width: calc(100% - 24px); text-align: center; }
+  .banner.show { display: block; }
+  .banner kbd { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); color: #fff; }
+  .empty { position: absolute; top: 50%; left: 18px; transform: translateY(-50%); width: 170px; background: var(--panel); border: 1px dashed #9aa5b4;
+    border-radius: 12px; padding: 12px; font-size: 13px; color: var(--muted); display: none; }
+  .empty.show { display: block; }
+  .tip { position: absolute; pointer-events: none; z-index: 8; background: #111827; color: #f9fafb; border-radius: 8px; padding: 7px 10px;
+    font-size: 12px; line-height: 1.5; max-width: 280px; box-shadow: 0 8px 20px rgba(0,0,0,.25); display: none; }
+  .tip b { font-size: 13px; }
+  .tip .k { color: #9ca3af; }
+
+  .side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-left: 1px solid var(--border); }
+  .inspector { background: var(--panel); overflow: auto; padding: 14px 16px; flex: 1; min-height: 0; }
+  .ins-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .ins-head input { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; background: transparent; }
+  .ins-head input:hover, .ins-head input:focus { border-color: var(--border); background: #fff; }
+  .tag { font-size: 12px; color: var(--muted); background: #eef1f5; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .status { border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.45; margin: 8px 0 12px; }
+  .status.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; }
+  .status.ko { background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+  .status.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
+  .section { margin-top: 14px; }
+  .section h3 { font-size: 12px; margin: 0 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .terms .t { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #f0f2f5; }
+  .terms .t .name { font-weight: 600; font-size: 13px; }
+  .terms .t .want { grid-column: 1; color: var(--muted); font-size: 12px; }
+  .terms .t .to { grid-column: 1; font-size: 12px; color: var(--ok); }
+  .terms .t .act { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
+  .field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .field label { color: var(--muted); }
+  .field select { padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+  .slider { display: grid; grid-template-columns: 90px minmax(0, 1fr) 78px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .slider label { color: var(--muted); }
+  .slider output { text-align: right; font-variant-numeric: tabular-nums; }
+  .problems .p { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid #f0f2f5; font-size: 13px; cursor: pointer; }
+  .problems .p:hover { color: var(--accent); }
+  .steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+  .shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+
+  /* console */
+  .console { background: #0f1419; color: #c8f7c5; border-top: 1px solid #1f2933; }
+  .console-head { display: flex; align-items: center; gap: 10px; padding: 5px 12px; background: #161c23; color: #cbd5e1; font-size: 13px; }
+  .console-head .btn { background: transparent; color: #cbd5e1; border-color: #334155; }
+  .console-head .btn:hover { background: #1f2933; }
+  .badge { background: #2563eb; color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; display: none; }
+  .badge.show { display: inline-block; }
+  pre#uart { margin: 0; height: 150px; overflow: auto; padding: 8px 12px; font: 12px/1.45 Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-all; }
+  .console.collapsed pre#uart, .console.collapsed .uart-send { display: none; }
+  .uart-send { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-top: 1px solid #1f2933; background: #121820; color: #94a3b8; font-size: 12px; }
+  .uart-send input[type=text] { flex: 1; min-width: 0; background: #0b1016; color: #c8f7c5; border: 1px solid #334155; border-radius: 6px; padding: 4px 8px; font: 12px Consolas, monospace; }
+  .uart-send .eol { display: flex; align-items: center; gap: 4px; white-space: nowrap; font-family: Consolas, monospace; }
+  .uart-send .btn { background: transparent; color: #cbd5e1; border-color: #334155; }
+  .uart-send .sent { color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+
+  #toasts { position: fixed; left: 50%; bottom: 190px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 40;
+    align-items: center; max-width: min(520px, calc(100vw - 32px)); pointer-events: none; }
+  .toast { background: #1d2430; color: #fff; padding: 9px 14px; border-radius: 9px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .toast.err { background: var(--ko); }
+
+  /* SVG */
+  text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .hp { cursor: crosshair; }
+  .hp rect { stroke: #0b1f25; stroke-width: 1.5; transition: opacity 120ms; }
+  .hp.gnd rect { fill: #2b2b2b; } .hp.v3 rect { fill: #e04a4a; } .hp.v5 rect { fill: #f08c2e; } .hp.other rect { fill: #7b8794; }
+  .hp.gpio rect { fill: var(--m-in); }
+  .hp.m-out rect { fill: var(--m-out); } .hp.m-af rect { fill: var(--m-af); } .hp.m-an rect { fill: var(--m-an); }
+  .hp .lvl { fill: #22c55e; display: none; }
+  .hp.hi .lvl { display: block; }
+  .hp:hover rect, .hp.sel rect { stroke: #ffd84d; stroke-width: 3; }
+  .wiring .hp.dim rect { opacity: .25; }
+  .wiring .hp.valid rect { stroke: #22c55e; stroke-width: 3.5; }
+  .wiring .hp.valid:hover rect { stroke: #ffd84d; stroke-width: 4.5; }
+  .hplabel { font-size: 11px; fill: var(--silk); pointer-events: none; }
+  .hplabel.out { fill: #3b4452; }
+  .wire { fill: none; stroke-width: 4; stroke-linecap: round; pointer-events: none; }
+  .wire-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+  .wire-group:hover .wire { stroke-width: 6; }
+  .wire.sel { stroke-width: 7; filter: drop-shadow(0 0 4px #ffd84d); }
+  #pending { fill: none; stroke: #2563eb; stroke-width: 3.5; stroke-dasharray: 9 6; pointer-events: none; }
+  .part { cursor: grab; }
+  .part.dragging { cursor: grabbing; }
+  .part.sel .outline { stroke: #2563eb; stroke-width: 3; stroke-dasharray: 7 4; fill: rgba(37, 99, 235, .05); }
+  .outline { fill: transparent; stroke: transparent; }
+  .term { fill: #d4af37; stroke: #5b4a10; stroke-width: 1.5; cursor: crosshair; }
+  .term.wired { fill: #16a34a; }
+  .term:hover, .term.active { stroke: #2563eb; stroke-width: 3.5; }
+  .from-pin .term:not(.wired) { stroke: #22c55e; stroke-width: 3.5; }
+  .pstatus { pointer-events: none; }
+  .led-glow { opacity: 0; transition: opacity 60ms; }
+  .on .led-glow { opacity: .9; }
+  .cap { cursor: pointer; transition: transform 60ms; }
+  .pressed .cap { transform: scale(.88); }
+  .lever { cursor: pointer; }
+  .sw-knob { transition: transform 120ms; }
+  .pressed .sw-knob { transform: translateX(30px); }
+  .waves { opacity: 0; transition: opacity 60ms; }
+  .on .waves { opacity: 1; }
+  foreignObject input[type=range] { width: 100%; margin: 0; }
+  .fo { font: 11px system-ui, sans-serif; color: #f3f4f6; }
+  .fo .r { display: flex; align-items: center; gap: 4px; }
+  .fo .r span { min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* exercices */
+  .exo-modal { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .exo-dialog { background: var(--panel); border-radius: 14px; width: min(880px, 100%); max-height: 100%; display: flex; flex-direction: column;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, .35); }
+  .exo-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .exo-head h2 { margin: 0; font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exo-body { overflow: auto; padding: 14px 20px 20px; line-height: 1.55; }
+  .exo-foot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .exo-intro { background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; }
+  .exo-intro > summary { cursor: pointer; font-weight: 600; padding: 10px 0; }
+  .exo-intro ol { margin: 0 0 12px; padding-left: 20px; }
+  .exo-part { margin-top: 18px; }
+  .exo-part h3, .exo-sec h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  .exo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+  .exo-card { text-align: left; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: 10px 12px; cursor: pointer;
+    display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 2px 10px; align-items: start; }
+  .exo-card:hover { border-color: var(--accent); background: #f8fbff; }
+  .exo-card .num { grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: #1e3a8a; font-weight: 700;
+    display: grid; place-items: center; }
+  .exo-card.done .num { background: #dcfce7; color: #166534; }
+  .exo-card.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .exo-card .t { font-weight: 600; }
+  .exo-card .n { font-size: 12px; color: var(--muted); }
+  .exo-lvl { color: #f59e0b; letter-spacing: 1px; font-size: 12px; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; background: #eef1f5; border-radius: 999px; padding: 1px 9px; }
+  .exo-sec { margin-top: 18px; }
+  .exo-sec ol, .exo-sec ul { margin: 0; padding-left: 20px; }
+  .exo-sec li { margin: 3px 0; }
+  .exo-body code, .exo-hud code { font: 12.5px Consolas, monospace; background: #eef1f5; border-radius: 4px; padding: 0 4px; }
+  .codeblock { border: 1px solid #1f2933; border-radius: 10px; overflow: hidden; margin: 8px 0; }
+  .codeblock .code-head { display: flex; align-items: center; gap: 8px; background: #161c23; color: #cbd5e1; font-size: 12px; padding: 5px 10px; }
+  .codeblock .code-head span { flex: 1; min-width: 0; }
+  .codeblock .code-head .btn { background: transparent; color: #cbd5e1; border-color: #334155; }
+  .codeblock pre { margin: 0; background: #0f1419; color: #e5e7eb; padding: 10px 12px; font: 12.5px/1.5 Consolas, monospace; overflow-x: auto; }
+  .exo-body .codeblock pre code { background: none; padding: 0; border-radius: 0; font: inherit; color: inherit; }
+  .codeblock .cm { color: #86c99a; }
+  .exo-body pre.console-ex { color: #c8f7c5; }
+  .exo-intro ul.zones { margin: 0 0 6px; padding-left: 20px; }
+  .fn-list { margin: 0; }
+  .fn-list dt { margin-top: 8px; }
+  .fn-list dt:first-child { margin-top: 0; }
+  .fn-list dd { margin: 2px 0 0 16px; }
+  .step-zone { border: 1px solid var(--border); border-radius: 10px; margin: 8px 0; overflow: hidden; }
+  .step-zone .zone-head { background: var(--panel2); padding: 6px 12px; font-size: 13px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .step-zone ol { margin: 8px 0; padding-left: 32px; padding-right: 12px; }
+  details.reveal { border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; margin: 6px 0; }
+  details.reveal > summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+  details.reveal[open] { padding-bottom: 8px; }
+  details.solution > summary { color: #92400e; }
+  #exo-dock { flex: 0 1 auto; max-height: 72%; min-height: 0; display: flex; flex-direction: column; }
+  .exo-hud { flex: 0 1 auto; min-height: 0; margin: 10px 10px 0; overflow: auto; background: var(--panel); border: 1px solid #bfdbfe;
+    border-radius: 12px; box-shadow: 0 4px 14px rgba(37, 99, 235, .10); font-size: 13px; }
+  .exo-hud-head { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--border); position: sticky; top: 0;
+    background: #eff6ff; border-radius: 12px 12px 0 0; }
+  .exo-hud-head b { flex: 1; min-width: 0; line-height: 1.3; }
+  .exo-hud ul { list-style: none; margin: 0; padding: 4px 12px; }
+  .exo-hud li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 1px 6px; padding: 4px 0; border-bottom: 1px solid #f0f2f5; line-height: 1.35; }
+  .exo-hud li.ok { font-size: 12.5px; }
+  .exo-hud li:last-child { border-bottom: 0; }
+  .exo-hud .ic { font-weight: 700; color: #94a3b8; }
+  .exo-hud li.ok .ic { color: var(--ok); }
+  .exo-hud li.warn .ic { color: var(--warn); }
+  .exo-hud li.ok .lb { color: var(--muted); }
+  .exo-hud .det { grid-column: 2; color: var(--muted); font-size: 12px; }
+  .exo-hud li.warn .det { color: #92400e; }
+  .exo-hud-foot { display: flex; gap: 4px; padding: 4px 10px 10px; flex-wrap: wrap; }
+  .exo-win { margin: 8px 12px 4px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; border-radius: 10px; padding: 8px 10px; }
+  .exo-hud.min ul, .exo-hud.min .exo-hud-foot, .exo-hud.min .exo-win { display: none; }
+  .exo-hud.min .exo-hud-head { border-bottom: 0; }
+  body.exo-on .empty { display: none !important; }
+
+  @media (max-width: 1100px) {
+    .main { grid-template-columns: 160px minmax(0, 1fr) 280px; }
+  }
+  @media (max-width: 820px) {
+    body { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+    .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(360px, 60vh) auto; overflow: auto; }
+    .library { overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 8px; }
+    #library { display: flex; gap: 6px; }
+    .stage-tools { right: 8px; bottom: 8px; }
+    .library h2, .library .hint { display: none; }
+    .lib-item { width: auto; flex: none; margin: 0; }
+    .lib-item small { display: none; }
+    .side { border-left: 0; border-top: 1px solid var(--border); }
+    .legend { display: none; }
+    .pop { width: min(340px, calc(100vw - 24px)); }
+    #exo-dock { max-height: none; }
+    .exo-body { padding: 12px 14px 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2" fill="#22262b"/><g stroke="#94a3b8" stroke-width="2"><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></g></svg>
+    Établi STM32F4 Discovery
+  </div>
+  <div class="group">
+    <span class="pill" id="status"><span class="dot"></span><span id="status-text">Connexion…</span></span>
+    <button class="btn" id="pause" title="Mettre la simulation en pause">⏸ Pause</button>
+    <button class="btn" id="restart" title="Reconstruit la carte et recharge le programme">⟳ Redémarrer</button>
+  </div>
+  <div class="sep"></div>
+  <div class="group">
+    <div class="menu" id="prog-menu">
+      <button class="btn" id="prog-btn" aria-haspopup="true">Programme : <b id="prog-name">—</b> ▾</button>
+      <div class="pop" role="dialog" aria-label="Programme">
+        <h3>Programme chargé</h3>
+        <div><b id="prog-cur-name">—</b><div class="hint mono" id="prog-cur-path" style="margin-top:2px;word-break:break-all"></div></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="elf-pick" type="button">📂 Choisir un fichier .elf…</button>
+          <input type="file" id="elf-file" accept=".elf" hidden>
+        </div>
+        <h3 style="margin-top:14px">Programmes trouvés sur ton PC</h3>
+        <div class="list" id="elf-list"><p class="hint">Recherche…</p></div>
+        <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Saisir un chemin à la main</summary>
+          <form class="row" id="elf-form" style="margin-top:6px">
+            <input id="elf" type="text" class="mono" spellcheck="false" aria-label="Chemin du programme .elf">
+            <button class="btn small" type="submit">Charger</button>
+          </form>
+        </details>
+        <p class="hint">Après une recompilation dans STM32CubeIDE, clique simplement sur <b>⟳ Redémarrer</b>.</p>
+      </div>
+    </div>
+    <div class="menu" id="mont-menu">
+      <button class="btn" id="mont-btn" aria-haspopup="true">Montage : <b id="mont-name">—</b> ▾</button>
+      <div class="pop" role="dialog" aria-label="Montages">
+        <h3>Enregistrer le montage</h3>
+        <form class="row" id="save-form">
+          <input id="montage-name" type="text" maxlength="40" placeholder="Nom du montage" aria-label="Nom du montage">
+          <button class="btn primary small" type="submit">Enregistrer</button>
+        </form>
+        <h3 style="margin-top:14px">Ouvrir</h3>
+        <div class="list" id="montages"></div>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap">
+          <button class="btn small" id="mont-import" type="button">📂 Importer un fichier…</button>
+          <input type="file" id="mont-file" accept=".json,application/json" hidden>
+          <button class="btn small" id="mont-export" type="button">⬇ Exporter</button>
+          <button class="btn small" id="preset-demo" type="button">Exemple complet (démo)</button>
+        </div>
+        <p class="hint">Ouvrir remplace l'établi : <kbd>Ctrl</kbd>+<kbd>Z</kbd> pour revenir en arrière.</p>
+      </div>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <button class="btn" id="exo-btn" title="Exercices de programmation guidés">🎓 Exercices <span class="tag" id="exo-progress"></span></button>
+  <div class="spacer"></div>
+  <button class="btn warn" id="problems" hidden></button>
+  <div class="group">
+    <button class="btn ghost" id="undo" title="Annuler (Ctrl+Z)" aria-label="Annuler" disabled>↶</button>
+    <button class="btn ghost" id="redo" title="Rétablir (Ctrl+Y)" aria-label="Rétablir" disabled>↷</button>
+  </div>
+</header>
+
+<div class="main">
+  <nav class="library" aria-label="Bibliothèque de composants">
+    <h2>Composants</h2>
+    <div id="library"></div>
+    <p class="hint">Glisse un composant sur l'établi, ou clique dessus pour l'ajouter.</p>
+  </nav>
+
+  <section class="stage" id="stage">
+    <svg id="bench" role="application" aria-label="Établi : carte et composants">
+      <defs>
+        <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#cfd5dd"/></pattern>
+      </defs>
+      <rect x="-4000" y="-4000" width="9400" height="9000" fill="url(#grid)" id="bench-bg"/>
+      <g id="board"></g>
+      <g id="wires"></g>
+      <g id="pins"></g>
+      <g id="parts"></g>
+      <path id="pending" d=""/>
+    </svg>
+    <div class="banner" id="banner"></div>
+    <div class="empty" id="empty">
+      <b>L'établi est vide.</b><br>Glisse une LED depuis la bibliothèque, puis tire ses fils vers la carte.
+      <div style="margin-top:8px"><button class="btn small" id="empty-demo">Voir l'exemple complet</button></div>
+    </div>
+    <div class="legend" aria-label="Légende des broches">
+      <span style="--sw: var(--m-in)">entrée</span><span style="--sw: var(--m-out)">sortie</span>
+      <span style="--sw: var(--m-af)">périphérique</span><span style="--sw: var(--m-an)">analogique</span>
+      <span style="--sw: #2b2b2b">GND</span><span style="--sw: #e04a4a">3,3 V</span><span class="lv">niveau 1</span>
+    </div>
+    <div class="stage-tools">
+      <button class="btn ghost small" id="zoom-out" aria-label="Dézoomer">−</button>
+      <button class="btn ghost small" id="zoom-fit" title="Tout afficher">Tout voir</button>
+      <button class="btn ghost small" id="zoom-in" aria-label="Zoomer">+</button>
+    </div>
+    <div class="tip" id="tip"></div>
+  </section>
+
+  <div class="side">
+    <div id="exo-dock"></div>
+    <aside class="inspector" id="inspector" aria-live="polite"></aside>
+  </div>
+</div>
+
+<section class="console" id="console">
+  <div class="console-head">
+    <b>Console UART</b><span class="badge" id="uart-badge"></span>
+    <span class="spacer"></span>
+    <button class="btn small" id="uart-clear">Effacer</button>
+    <button class="btn small" id="uart-toggle" aria-expanded="true">Réduire</button>
+  </div>
+  <pre id="uart"></pre>
+  <form class="uart-send" id="uart-send" autocomplete="off">
+    <label for="uart-input">Envoyer au programme</label>
+    <input id="uart-input" type="text" spellcheck="false" placeholder="tape du texte puis Entrée (reçu sur l'USART2)">
+    <label class="eol" title="Ajoute un retour à la ligne après le texte"><input type="checkbox" id="uart-eol"> + \r\n</label>
+    <button class="btn small" type="submit">Envoyer</button>
+    <span class="sent" id="uart-sent"></span>
+  </form>
+</section>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var $ = function (id) { return document.getElementById(id); };
+  var svg = $("bench");
+
+  // Donnees fixes
+  var TYPES = {
+    led:    { name: "LED",            desc: "sortie numérique", icon: '<circle cx="16" cy="13" r="8" fill="#ff4d4d"/><path d="M12 21v8M20 21v10" stroke="#94a3b8" stroke-width="2"/>' },
+    rgb:    { name: "LED RGB",        desc: "3 couleurs, cathode commune", icon: '<circle cx="16" cy="13" r="9" fill="#a855f7"/><circle cx="12" cy="11" r="4" fill="#ff4d4d" opacity=".8"/><circle cx="20" cy="11" r="4" fill="#4dff7c" opacity=".8"/><circle cx="16" cy="17" r="4" fill="#4da3ff" opacity=".8"/><path d="M10 22v7M14 22v9M18 22v7M22 22v7" stroke="#94a3b8" stroke-width="2"/>' },
+    button: { name: "Bouton",         desc: "entrée numérique", icon: '<rect x="4" y="6" width="24" height="20" rx="3" fill="#374151"/><circle cx="16" cy="16" r="7" fill="#d1d5db"/>' },
+    switch: { name: "Interrupteur",   desc: "garde sa position", icon: '<rect x="3" y="9" width="26" height="14" rx="3" fill="#374151"/><rect x="6" y="12" width="20" height="8" rx="2" fill="#9ca3af"/><rect x="16" y="11" width="9" height="10" rx="2" fill="#f9fafb"/>' },
+    buzzer: { name: "Buzzer",         desc: "fait « bip » (sortie)", icon: '<circle cx="14" cy="16" r="10" fill="#111827"/><circle cx="14" cy="16" r="2.5" fill="#4b5563"/><path d="M25 10a8 8 0 0 1 0 12M28 7a12 12 0 0 1 0 18" stroke="#94a3b8" stroke-width="2" fill="none"/>' },
+    seg7:   { name: "Afficheur 7 segments", desc: "affiche un chiffre", icon: '<rect x="4" y="2" width="24" height="28" rx="3" fill="#1f2937"/><path d="M11 6h10M22 8v7M22 17v7M11 26h10M10 17v7M10 8v7M11 16h10" stroke="#ff3b30" stroke-width="2.5" stroke-linecap="round"/>' },
+    pot:    { name: "Potentiomètre",  desc: "entrée analogique", icon: '<rect x="3" y="4" width="26" height="24" rx="4" fill="#1e3a8a"/><circle cx="16" cy="15" r="8" fill="#e5e7eb"/><path d="M16 15l-4-5" stroke="#111827" stroke-width="2.5" stroke-linecap="round"/>' },
+    ldr:    { name: "Capteur de lumière", desc: "photorésistance (analogique)", icon: '<rect x="3" y="4" width="26" height="24" rx="4" fill="#0f766e"/><circle cx="16" cy="15" r="7" fill="#fde68a"/><path d="M12 15h2l1-2 2 4 1-2h2" stroke="#92400e" stroke-width="1.5" fill="none"/>' },
+    tmp36:  { name: "Capteur TMP36",  desc: "température (analogique)", icon: '<path d="M8 6h16v12a8 8 0 0 1-16 0z" fill="#111827"/><path d="M12 26v4M16 26v4M20 26v4" stroke="#94a3b8" stroke-width="2"/><text x="16" y="17" font-size="6" fill="#e5e7eb" text-anchor="middle">36</text>' },
+    bme280: { name: "Capteur BME280", desc: "température, humidité (I2C)", icon: '<rect x="3" y="5" width="26" height="22" rx="3" fill="#6d28d9"/><rect x="12" y="11" width="9" height="9" fill="#d1d5db"/>' },
+    st7789: { name: "Écran ST7789",   desc: "écran couleur (SPI)", icon: '<rect x="4" y="3" width="24" height="26" rx="3" fill="#0f3d6e"/><rect x="7" y="8" width="18" height="16" fill="#000"/><rect x="9" y="10" width="9" height="3" fill="#22c55e"/>' },
+    touch:  { name: "Écran tactile",  desc: "écran SPI + tactile I2C (FT5336)", icon: '<rect x="3" y="3" width="26" height="26" rx="3" fill="#1e293b"/><rect x="6" y="6" width="20" height="18" fill="#000"/><circle cx="18" cy="15" r="3.5" fill="none" stroke="#38bdf8" stroke-width="1.5"/><path d="M18 18v8" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/>' }
+  };
+  var TERM_NAMES = { "1": "patte 1", "2": "patte 2", VCC: "VCC", OUT: "OUT (signal)", GND: "GND", SCL: "SCL", SDA: "SDA", RES: "RES", DC: "DC", BLK: "BLK" };
+  var TERM_LABELS = {
+    led: { A: "+ (anode)", K: "− (cathode)" },
+    rgb: { R: "R (rouge)", G: "G (vert)", B: "B (bleu)", K: "− (commun)" },
+    buzzer: { P: "+", N: "−" },
+    seg7: { A: "segment a", B: "segment b", C: "segment c", D: "segment d", E: "segment e", F: "segment f", G: "segment g", DP: "point (dp)", COM: "COM (commun)" },
+    pot: { OUT: "OUT (curseur)" },
+    touch: { SCL: "SCL (horloge SPI de l'écran)", SDA: "SDA (données SPI de l'écran)", TSCL: "TSCL (I2C du tactile)", TSDA: "TSDA (I2C du tactile)", INT: "INT (interruption du tactile)" }
+  };
+  function tn(type, t) { return (TERM_LABELS[type] && TERM_LABELS[type][t]) || TERM_NAMES[t] || t; }
+  function tnOf(term) { var p = term.split("."), c = comp(p[0]); return c ? tn(c.type, p[1]) : p[1]; }
+  var SEG_DIGITS = { "1111110": 0, "0110000": 1, "1101101": 2, "1111001": 3, "0110011": 4, "1011011": 5, "1011111": 6, "1110000": 7, "1111111": 8, "1111011": 9 };
+  var MODES = ["entrée", "sortie", "périphérique", "analogique"];
+  var MODE_CLASS = ["", "m-out", "m-af", "m-an"];
+  var WIRE_COLORS = ["#2563eb", "#16a34a", "#f59e0b", "#9333ea", "#0891b2", "#db2777", "#65a30d", "#ea580c"];
+  var ADC = { PA0: 0, PA1: 1, PA2: 2, PA3: 3, PA4: 4, PA5: 5, PA6: 6, PA7: 7, PB0: 8, PB1: 9, PC0: 10, PC1: 11, PC2: 12, PC3: 13, PC4: 14, PC5: 15 };
+  var I2C = { i2c1: [["PB6", "PB8"], ["PB7", "PB9"]], i2c2: [["PB10"], ["PB11"]], i2c3: [["PA8"], ["PC9"]] };
+  var SPI = { spi1: [["PA5", "PB3"], ["PA7", "PB5"]], spi2: [["PB10", "PB13"], ["PB15", "PC3"]], spi3: [["PC10", "PB3"], ["PC12", "PB5"]] };
+  var WANT = {
+    led: { A: "une broche du microcontrôleur", K: "GND" },
+    button: { "1": "une broche, ou GND / VDD", "2": "GND (actif bas) ou VDD / 3V (actif haut)" },
+    pot: { VCC: "VDD ou 3V (3,3 V)", OUT: "une entrée analogique : PA0-PA7, PB0, PB1, PC0-PC5", GND: "GND" },
+    bme280: { VCC: "VDD ou 3V (3,3 V)", GND: "GND", SCL: "PB6 / PB8 (I2C1), PB10 (I2C2), PA8 (I2C3)", SDA: "PB7 / PB9 (I2C1), PB11 (I2C2), PC9 (I2C3)" },
+    st7789: { GND: "GND", VCC: "VDD ou 3V (3,3 V)", SCL: "horloge SPI : PA5 / PB3, PB10 / PB13, PC10", SDA: "données SPI (MOSI) : PA7 / PB5, PB15 / PC3, PC12",
+      RES: "optionnel : une broche", DC: "une broche (données / commande)", BLK: "optionnel : rétroéclairage" },
+    rgb: { R: "une broche (rouge)", G: "une broche (vert)", B: "une broche (bleu)", K: "GND" },
+    switch: { "1": "une broche, ou GND / VDD", "2": "GND (actif bas) ou VDD / 3V (actif haut)" },
+    buzzer: { P: "une broche du microcontrôleur", N: "GND" },
+    seg7: { A: "une broche", B: "une broche", C: "une broche", D: "une broche", E: "une broche", F: "une broche", G: "une broche", DP: "optionnel : une broche", COM: "GND" },
+    ldr: { VCC: "VDD ou 3V (3,3 V)", OUT: "une entrée analogique : PA0-PA7, PB0, PB1, PC0-PC5", GND: "GND" },
+    tmp36: { VCC: "VDD ou 3V (3,3 V)", OUT: "une entrée analogique : PA0-PA7, PB0, PB1, PC0-PC5", GND: "GND" },
+    touch: { GND: "GND", VCC: "VDD ou 3V (3,3 V)", SCL: "horloge SPI : PA5 / PB3, PB10 / PB13, PC10", SDA: "données SPI (MOSI) : PA7 / PB5, PB15 / PC3, PC12",
+      RES: "optionnel : une broche", DC: "une broche (données / commande)", BLK: "optionnel : rétroéclairage",
+      TSCL: "PB6 / PB8 (I2C1), PB10 (I2C2), PA8 (I2C3)", TSDA: "PB7 / PB9 (I2C1), PB11 (I2C2), PC9 (I2C3)", INT: "une broche (entrée d'interruption)" }
+  };
+
+  var ws = null, config = null, simStatus = "";
+  var pinState = {}, ledState = {}, frames = {};
+  var selected = null;          // {kind: "part" | "wire" | "pin", id}
+  var pending = null;           // fil en cours : {term} ou {hp}
+  var lastPins = null, knownIds = null, expectAdd = false;
+  var uartLines = [""], unread = 0;
+  // Historiques lus par les verifications des exercices (exercices/exercices.js)
+  var btnLog = [];             // appuis et relachements : {id, pressed, t}
+  var pinHist = {};            // changements de niveau par broche : [{t, v}]
+  var uartHist = [], uartSeq = 0;   // lignes UART completes : {t, s, n (numero croissant)}
+  var colorHist = {}, digitHist = {};   // couleurs des LED RGB, chiffres des afficheurs : [{t, c | d}]
+  var runStart = 0;            // date du dernier (re)demarrage du programme
+  var irqState = {};           // EXTI (imr, rtsr, ftsr) et NVIC (iser[0..2]) relus par Renode
+  var touchLog = [];           // doigt sur les ecrans tactiles : {id, action, x, y, t}
+  var uartInLog = [];          // texte envoye au programme depuis la console : {s, t}
+  var screens = {};            // dernier contenu de chaque ecran (canvas, couleurs comme un vrai ecran)
+  function pushHist(list, entry, max) { list.push(entry); if (list.length > max) list.shift(); }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function txt(parent, x, y, s, size, anchor, fill, weight, cls) {
+    var t = el("text", { x: x, y: y, "font-size": size, "text-anchor": anchor || "start", fill: fill || "var(--silk)" }, parent);
+    if (weight) t.setAttribute("font-weight", weight);
+    if (cls) t.setAttribute("class", cls);
+    t.textContent = s;
+    return t;
+  }
+  function toast(text, isError) {
+    var t = document.createElement("div");
+    t.className = "toast" + (isError ? " err" : "");
+    t.textContent = text;
+    $("toasts").appendChild(t);
+    setTimeout(function () { t.remove(); }, isError ? 7000 : 2800);
+  }
+  function comp(id) { return config && config.components.filter(function (c) { return c.id === id; })[0]; }
+  function label(c) { return c.label || TYPES[c.type].name + " " + c.id.replace(/\D/g, ""); }
+
+  // Connexion
+  function connect() {
+    ws = new WebSocket("ws://" + (location.hostname || "localhost") + ":" + (Number(location.port || 8000) + 1001) + "/");
+    ws.onopen = renderStatus;
+    ws.onmessage = onMessage;
+    ws.onclose = function () { renderStatus(); setTimeout(connect, 1000); };
+  }
+  function send(msg) {
+    if (ws && ws.readyState === WebSocket.OPEN) { ws.send(msg); return true; }
+    toast("Renode n'est pas connecté.", true);
+    return false;
+  }
+  function onMessage(event) {
+    var s = String(event.data), a = s.indexOf("|"), b = s.indexOf("|", a + 1);
+    if (a < 0 || b < 0) return;
+    var type = s.slice(0, a), name = s.slice(a + 1, b), value = s.slice(b + 1);
+    if (type === "CONFIG") { config = JSON.parse(value); simStatus = config.status; renderAll(); }
+    else if (type === "HISTORY") { var h = value.split(","); config.undo = Number(h[0]); config.redo = Number(h[1]); renderTop(); }
+    else if (type === "STATUS") { if (value === "démarrage") runStart = Date.now(); simStatus = value; renderStatus(); }
+    else if (type === "LED") { ledState[name] = value === "True"; paintLed(name); }
+    else if (type === "BTN") {
+      var pressed = value === "True", p = partEl(name);
+      if (p) p.classList.toggle("pressed", pressed);
+      if (btnState[name] !== pressed) btnLog.push({ id: name, pressed: pressed, t: Date.now() });
+      btnState[name] = pressed;
+    }
+    else if (type === "PINS") setPins(value);
+    else if (type === "UART") addUart(value);
+    else if (type === "FRAME") { frames[name] = value; setFrame(name, value); }
+    else if (type === "ERROR") toast(value, true);
+    else if (type === "ELFS") renderElfList(JSON.parse(value));
+    else if (type === "ELFFOUND") { pickedElf = null; closeMenus(); toast("Programme chargé : " + value); }
+    else if (type === "ELFMISSING") uploadElf();
+  }
+
+  // Barre du haut
+  function renderStatus() {
+    var connected = ws && ws.readyState === WebSocket.OPEN;
+    var pill = $("status");
+    pill.className = "pill" + (!connected ? "" : simStatus === "en marche" ? " run" : (simStatus === "en pause" || simStatus === "démarrage") ? " wait" : "");
+    $("status-text").textContent = !connected ? "Renode non connecté" :
+      simStatus === "en marche" ? "En marche" : simStatus === "en pause" ? "En pause" : simStatus === "démarrage" ? "Démarrage…" : (simStatus || "Connecté");
+    $("pause").textContent = simStatus === "en pause" ? "▶ Reprendre" : "⏸ Pause";
+    $("pause").disabled = !connected || (simStatus !== "en marche" && simStatus !== "en pause");
+  }
+  function renderTop() {
+    renderStatus();
+    var elf = (config.elf || "").split("/").pop();
+    $("prog-name").textContent = elf || "aucun";
+    $("prog-cur-name").textContent = elf || "aucun programme";
+    $("prog-cur-path").textContent = config.elf || "";
+    if (document.activeElement !== $("elf")) $("elf").value = config.elf || "";
+    $("mont-name").textContent = config.montage || "sans nom";
+    if (document.activeElement !== $("montage-name")) $("montage-name").value = config.montage || "";
+    $("montages").innerHTML = (config.montages || []).length ? config.montages.map(function (m) {
+      return "<div class='item" + (m === config.montage ? " current" : "") + "'><span>" + esc(m) + "</span>" +
+        "<button class='btn small' data-open='" + esc(m) + "'>Ouvrir</button>" +
+        "<button class='btn small ghost danger' data-del='" + esc(m) + "' aria-label='Supprimer " + esc(m) + "'>✕</button></div>";
+    }).join("") : "<p class='hint'>Aucun montage enregistré pour l'instant.</p>";
+    $("undo").disabled = !(config.undo > 0);
+    $("redo").disabled = !(config.redo > 0);
+    $("undo").title = "Annuler (Ctrl+Z)" + (config.undo ? " — " + config.undo + " étape(s)" : "");
+    $("redo").title = "Rétablir (Ctrl+Y)" + (config.redo ? " — " + config.redo + " étape(s)" : "");
+    var bad = config.components.filter(function (c) { return !(c.state && c.state.ok); });
+    $("problems").hidden = bad.length === 0;
+    $("problems").textContent = "⚠ " + bad.length + (bad.length > 1 ? " composants à relier" : " composant à relier");
+    $("empty").classList.toggle("show", config.components.length === 0);
+  }
+
+  document.querySelectorAll(".menu > .btn").forEach(function (b) {
+    b.addEventListener("click", function (e) {
+      var m = b.parentElement, open = !m.classList.contains("open");
+      document.querySelectorAll(".menu.open").forEach(function (x) { x.classList.remove("open"); });
+      if (open) {
+        m.classList.add("open");
+        if (m.id === "prog-menu") { $("elf-list").innerHTML = "<p class='hint'>Recherche des programmes…</p>"; send("LISTELF|all|"); }
+        if (m.id === "mont-menu") setTimeout(function () { $("montage-name").focus(); $("montage-name").select(); });
+      }
+      e.stopPropagation();
+    });
+  });
+
+  // Choix du programme
+  // Le navigateur ne donne pas le chemin du fichier choisi : on envoie son nom, sa taille
+  // et sa date, et Renode le retrouve dans les dossiers de projets. Sinon, on envoie une copie.
+  var pickedElf = null;
+  function ago(sec) {
+    var d = Date.now() / 1000 - sec;
+    if (d < 90) return "à l'instant";
+    if (d < 3600) return "il y a " + Math.round(d / 60) + " min";
+    if (d < 86400) return "il y a " + Math.round(d / 3600) + " h";
+    return new Date(sec * 1000).toLocaleDateString("fr-FR");
+  }
+  function renderElfList(list) {
+    $("elf-list").innerHTML = list.length ? list.map(function (e) {
+      var folder = e.path.slice(0, e.path.length - e.name.length - 1);
+      return "<div class='item" + (e.path === config.elf ? " current" : "") + "' title='" + esc(e.path) + "'><span><b>" + esc(e.name) + "</b> · " + ago(e.mtime) +
+        "<br><span class='hint mono'>" + esc(folder) + "</span></span>" +
+        (e.path === config.elf ? "<span class='tag'>chargé</span>" : "<button class='btn small' data-elf='" + esc(e.path) + "'>Charger</button>") + "</div>";
+    }).join("") : "<p class='hint'>Aucun fichier .elf trouvé à côté du simulateur, dans STM32CubeIDE, le Bureau ou les Documents. Utilise « Choisir un fichier .elf… ».</p>";
+  }
+  $("elf-list").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-elf]");
+    if (b && send("ELF|" + b.dataset.elf)) { closeMenus(); toast("Chargement de " + b.dataset.elf.split("/").pop() + "…"); }
+  });
+  $("elf-pick").addEventListener("click", function () { $("elf-file").click(); });
+  $("elf-file").addEventListener("change", function () {
+    var f = this.files[0];
+    this.value = "";
+    if (!f) return;
+    if (!/\.elf$/i.test(f.name)) { toast("Choisis un fichier .elf (dans le dossier Debug de ton projet).", true); return; }
+    pickedElf = f;
+    send("FINDELF|" + JSON.stringify({ name: f.name, size: f.size, mtime: f.lastModified / 1000 }));
+    toast("Recherche de " + f.name + " sur le disque…");
+  });
+  function uploadElf() {
+    var f = pickedElf;
+    pickedElf = null;
+    if (!f) return;
+    fetch("/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (res.error) throw new Error(res.error);
+        if (send("ELF|" + res.path)) {
+          closeMenus();
+          toast("Fichier hors de tes dossiers de projets : une copie est chargée. Après une recompilation, choisis-le à nouveau.");
+        }
+      })
+      .catch(function (err) { toast("Envoi du programme impossible : " + err.message, true); });
+  }
+
+  // Import / export de montage
+  $("mont-import").addEventListener("click", function () { $("mont-file").click(); });
+  $("mont-file").addEventListener("change", function () {
+    var f = this.files[0];
+    this.value = "";
+    if (!f) return;
+    f.text().then(function (text) {
+      try { JSON.parse(text); } catch (err) { toast("Ce fichier n'est pas un montage (JSON invalide).", true); return; }
+      if (send("IMPORT|" + f.name + "|" + text)) { closeMenus(); select(null); toast("Montage « " + f.name + " » importé (Ctrl+Z pour revenir en arrière)."); }
+    });
+  });
+  $("mont-export").addEventListener("click", function () {
+    var data = {
+      elf: config.elf, sysclkHz: config.sysclkHz, wires: config.wires,
+      components: config.components.map(function (c) { var o = {}; Object.keys(c).forEach(function (k) { if (k !== "state") o[k] = c[k]; }); return o; })
+    };
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    a.download = (config.montage || "montage") + ".json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!e.target.closest(".menu")) document.querySelectorAll(".menu.open").forEach(function (x) { x.classList.remove("open"); });
+  });
+  function closeMenus() { document.querySelectorAll(".menu.open").forEach(function (x) { x.classList.remove("open"); }); }
+
+  $("pause").addEventListener("click", function () { send(simStatus === "en pause" ? "RESUME|all|" : "PAUSE|all|"); });
+  $("restart").addEventListener("click", function () { if (send("RESTART|all|")) toast("Redémarrage de la simulation…"); });
+  $("elf-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var p = $("elf").value.trim();
+    if (p && send("ELF|" + p)) { closeMenus(); toast("Chargement du programme…"); }
+  });
+  $("save-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("montage-name").value.trim();
+    if (!name) { toast("Donne un nom au montage.", true); return; }
+    if ((config.montages || []).indexOf(name) >= 0 && name !== config.montage && !confirm("Un montage « " + name + " » existe déjà. Le remplacer ?")) return;
+    if (send("SAVEAS|" + name)) { closeMenus(); toast("Montage « " + name + " » enregistré."); }
+  });
+  $("montages").addEventListener("click", function (e) {
+    var o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
+    if (o && send("OPEN|" + o.dataset.open)) { closeMenus(); select(null); toast("« " + o.dataset.open + " » ouvert (Ctrl+Z pour revenir en arrière)."); }
+    if (d && confirm("Supprimer définitivement le montage « " + d.dataset.del + " » ?\nCe fichier ne pourra pas être récupéré avec Annuler.")) send("DELMONTAGE|" + d.dataset.del);
+  });
+  function loadDemo() { if (send("PRESET|demo")) { closeMenus(); select(null); toast("Exemple chargé (Ctrl+Z pour revenir à ton montage)."); } }
+  $("preset-demo").addEventListener("click", loadDemo);
+  $("empty-demo").addEventListener("click", loadDemo);
+  $("problems").addEventListener("click", function () {
+    var bad = config.components.filter(function (c) { return !(c.state && c.state.ok); });
+    if (bad.length) { select({ kind: "part", id: bad[0].id }); centerOn(bad[0]); }
+  });
+  function undo() { if (config && config.undo > 0) { cancelPending(); send("UNDO|all|"); } }
+  function redo() { if (config && config.redo > 0) { cancelPending(); send("REDO|all|"); } }
+  $("undo").addEventListener("click", undo);
+  $("redo").addEventListener("click", redo);
+
+  // Vue (zoom / deplacement)
+  var view = null;
+  function applyView() { svg.setAttribute("viewBox", view.x + " " + view.y + " " + view.w + " " + view.h); hideTip(); }
+  function fitView() {
+    var minX = 470, minY = 10, maxX = 930, maxY = 990;
+    (config ? config.components : []).forEach(function (c) {
+      var s = partSize(c);
+      minX = Math.min(minX, c.x - 20); minY = Math.min(minY, c.y - 20);
+      maxX = Math.max(maxX, c.x + s.w + 20); maxY = Math.max(maxY, c.y + s.h + 40);
+    });
+    var r = $("stage").getBoundingClientRect(), w = maxX - minX + 60, h = maxY - minY + 60;
+    var ratio = r.width / Math.max(1, r.height);
+    if (w / h < ratio) { var nw = h * ratio; minX -= (nw - w) / 2; w = nw; } else { var nh = w / ratio; minY -= (nh - h) / 2; h = nh; }
+    view = { x: minX - 30, y: minY - 30, w: w, h: h };
+    applyView();
+  }
+  function zoomAt(px, py, f) {
+    var nw = Math.max(250, Math.min(5000, view.w * f)), k = nw / view.w;
+    view = { x: px - (px - view.x) * k, y: py - (py - view.y) * k, w: nw, h: view.h * k };
+    applyView();
+  }
+  function zoomCenter(f) { zoomAt(view.x + view.w / 2, view.y + view.h / 2, f); }
+  function centerOn(c) {
+    var s = partSize(c);
+    view.x = c.x + s.w / 2 - view.w / 2; view.y = c.y + s.h / 2 - view.h / 2;
+    applyView();
+  }
+  $("zoom-in").addEventListener("click", function () { zoomCenter(1 / 1.25); });
+  $("zoom-out").addEventListener("click", function () { zoomCenter(1.25); });
+  $("zoom-fit").addEventListener("click", fitView);
+  svg.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var p = toSvg(e);
+    zoomAt(p.x, p.y, Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)));
+  }, { passive: false });
+  window.addEventListener("resize", function () { if (view) applyView(); });
+
+  function toSvg(e) {
+    var pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  // Geometrie
+  var PITCH = 26, ROW0 = 175, HCOL = { P1: [505, 531], P2: [869, 895] };
+  function hpPos(id) { var p = id.split("."), n = Number(p[1]); return { x: HCOL[p[0]][(n - 1) % 2], y: ROW0 + Math.floor((n - 1) / 2) * PITCH }; }
+  function hpName(id) { var p = id.split("."); return config.headers[p[0]][Number(p[1]) - 1]; }
+  function pinCat(name) {
+    return name === "GND" ? "gnd" : (name === "VDD" || name === "3V") ? "v3" : name === "5V" ? "v5" : /^P[A-H]\d+$/.test(name) ? "gpio" : "other";
+  }
+  var PARTS = {
+    led:    { w: 60,  h: 120, terms: { K: [20, 104], A: [40, 114] } },
+    button: { w: 90,  h: 104, terms: { "1": [15, 96], "2": [75, 96] } },
+    pot:    { w: 124, h: 160, terms: { VCC: [27, 152], OUT: [62, 152], GND: [97, 152] } },
+    bme280: { w: 150, h: 166, terms: { VCC: [27, 12], GND: [59, 12], SCL: [91, 12], SDA: [123, 12] } },
+    st7789: { w: 200, h: 300, terms: { GND: [22, 12], VCC: [48, 12], SCL: [74, 12], SDA: [100, 12], RES: [126, 12], DC: [152, 12], BLK: [178, 12] } },
+    rgb:    { w: 70,  h: 130, terms: { R: [14, 118], K: [28, 128], G: [42, 118], B: [56, 118] } },
+    switch: { w: 100, h: 86,  terms: { "1": [25, 78], "2": [75, 78] } },
+    buzzer: { w: 70,  h: 96,  terms: { P: [25, 88], N: [45, 88] } },
+    seg7:   { w: 150, h: 200, terms: { A: [15, 192], B: [30, 192], C: [45, 192], D: [60, 192], E: [75, 192], F: [90, 192], G: [105, 192], DP: [120, 192], COM: [135, 192] } },
+    ldr:    { w: 110, h: 156, terms: { VCC: [20, 148], OUT: [55, 148], GND: [90, 148] } },
+    tmp36:  { w: 100, h: 150, terms: { VCC: [25, 142], OUT: [50, 142], GND: [75, 142] } }
+  };
+  PARTS.touch = { w: 275, h: 322, terms: { GND: [20, 12], VCC: [45, 12], SCL: [70, 12], SDA: [95, 12], RES: [120, 12], DC: [145, 12], BLK: [170, 12],
+    TSCL: [205, 12], TSDA: [230, 12], INT: [255, 12] } };
+  function partSize(c) {
+    var s = PARTS[c.type], tall = Number(c.height) === 320;
+    return { w: s.w, h: c.type === "st7789" && tall ? 353 : c.type === "touch" && tall ? 402 : s.h };
+  }
+  function termPos(c, t) { var o = PARTS[c.type].terms[t]; return { x: c.x + o[0], y: c.y + o[1] }; }
+  function wireOf(term) { return config.wires.filter(function (w) { return w.from === term; })[0]; }
+  function netOf(term) { var w = wireOf(term); return w ? hpName(w.to) : null; }
+
+  // Broches compatibles avec une borne (meme logique que le controleur, pour guider)
+  function fits(term, name) {
+    var parts = term.split("."), c = comp(parts[0]), t = parts[1], cat = pinCat(name);
+    if (name === "NC" || !c) return false;
+    if (t === "GND" || ((c.type === "led" || c.type === "rgb") && t === "K") || (c.type === "buzzer" && t === "N") || (c.type === "seg7" && t === "COM")) return cat === "gnd";
+    if (t === "VCC") return cat === "v3";
+    if (c.type === "led" || c.type === "rgb" || c.type === "buzzer" || c.type === "seg7") return cat === "gpio";
+    if (c.type === "button" || c.type === "switch") return cat === "gpio" || cat === "gnd" || cat === "v3";
+    if (c.type === "pot" || c.type === "ldr" || c.type === "tmp36") return name in ADC;
+    if (c.type === "bme280") return busFits(I2C, c, t === "SCL" ? 0 : 1, name, t === "SCL" ? "SDA" : "SCL");
+    if (c.type === "st7789" || c.type === "touch") {
+      if (t === "SCL") return busFits(SPI, c, 0, name, "SDA");
+      if (t === "SDA") return busFits(SPI, c, 1, name, "SCL");
+      if (t === "TSCL") return busFits(I2C, c, 0, name, "TSDA");
+      if (t === "TSDA") return busFits(I2C, c, 1, name, "TSCL");
+      if (t === "BLK") return cat === "gpio" || cat === "v3";
+      return cat === "gpio";
+    }
+    return true;
+  }
+  function busFits(table, c, idx, name, otherTerm) {
+    var other = netOf(c.id + "." + otherTerm);
+    return Object.keys(table).some(function (bus) {
+      return table[bus][idx].indexOf(name) >= 0 && (!other || table[bus][1 - idx].indexOf(other) >= 0);
+    });
+  }
+
+  // Dessin de la carte
+  function buildBoard() {
+    var g = $("board");
+    g.innerHTML = "";
+    el("rect", { x: 480, y: 20, width: 440, height: 960, rx: 16, fill: "var(--pcb)", stroke: "var(--pcb-edge)", "stroke-width": 4 }, g);
+    el("rect", { x: 665, y: 20, width: 70, height: 34, rx: 4, fill: "#b8bec6", stroke: "#8a919a" }, g);
+    txt(g, 700, 70, "USB ST-LINK", 11, "middle");
+    el("rect", { x: 655, y: 84, width: 90, height: 38, rx: 3, fill: "var(--chip)" }, g);
+    txt(g, 700, 108, "ST-LINK/V2", 11, "middle", "#9aa3ad");
+    el("line", { x1: 590, y1: 145, x2: 810, y2: 145, stroke: "var(--silk)", "stroke-dasharray": "6 6", opacity: .5 }, g);
+    el("rect", { x: 620, y: 230, width: 160, height: 160, rx: 4, fill: "var(--chip)" }, g);
+    for (var i = 0; i < 12; i++) {
+      var d = 632 + i * 12.3, e = 242 + i * 12.3;
+      el("line", { x1: d, y1: 226, x2: d, y2: 218, stroke: "#b9bfc6", "stroke-width": 3 }, g);
+      el("line", { x1: d, y1: 394, x2: d, y2: 402, stroke: "#b9bfc6", "stroke-width": 3 }, g);
+      el("line", { x1: 616, y1: e, x2: 608, y2: e, stroke: "#b9bfc6", "stroke-width": 3 }, g);
+      el("line", { x1: 784, y1: e, x2: 792, y2: e, stroke: "#b9bfc6", "stroke-width": 3 }, g);
+    }
+    txt(g, 700, 306, "STM32F407VG", 15, "middle", "#c9d0d8", 600);
+    txt(g, 700, 326, "Cortex-M4", 11, "middle", "#8f98a3");
+    el("rect", { x: 685, y: 525, width: 30, height: 30, rx: 3, fill: "var(--chip)" }, g);
+    boardLed(g, "LedOrange", 700, 485, "#ffab2e", "#4a3518", "LD3 PD13", "middle", 0, -16);
+    boardLed(g, "UserLED", 640, 540, "#4dff7c", "#23402b", "LD4 PD12", "end", -16, 4);
+    boardLed(g, "LedRed", 760, 540, "#ff4d4d", "#4a1d1d", "LD5 PD14", "start", 16, 4);
+    boardLed(g, "LedBlue", 700, 595, "#4da3ff", "#1c2c4a", "LD6 PD15", "middle", 0, 28);
+    var b1 = el("g", { id: "user-button", tabindex: 0, role: "button", "aria-label": "Bouton utilisateur B1 (PA0)" }, g);
+    el("rect", { x: 594, y: 836, width: 52, height: 52, rx: 6, fill: "#c9ced6", stroke: "#8a919a" }, b1);
+    el("circle", { class: "cap", cx: 620, cy: 862, r: 17, fill: "#2d6fd6", style: "transform-origin: 620px 862px" }, b1);
+    txt(g, 620, 908, "B1 USER · PA0", 12, "middle");
+    el("rect", { x: 754, y: 836, width: 52, height: 52, rx: 6, fill: "#c9ced6", stroke: "#8a919a", opacity: .75 }, g);
+    el("circle", { cx: 780, cy: 862, r: 17, fill: "#2a2d31", opacity: .75 }, g);
+    txt(g, 780, 908, "B2 RESET", 12, "middle");
+    el("rect", { x: 676, y: 946, width: 48, height: 26, rx: 3, fill: "#b8bec6", stroke: "#8a919a" }, g);
+    txt(g, 700, 938, "USB OTG", 11, "middle");
+    holdButton(b1, "UserButton");
+    txt(g, 518, 160, "P1", 13, "middle", null, 700);
+    txt(g, 882, 160, "P2", 13, "middle", null, 700);
+    var pg = $("pins");
+    pg.innerHTML = "";
+    ["P1", "P2"].forEach(function (h) {
+      for (var n = 1; n <= 50; n++) {
+        var id = h + "." + n, name = config.headers[h][n - 1], p = hpPos(id);
+        var hp = el("g", { class: "hp " + pinCat(name), "data-hp": id }, pg);
+        el("rect", { x: p.x - 9, y: p.y - 9, width: 18, height: 18, rx: 2 }, hp);
+        el("circle", { class: "lvl", cx: p.x + 5, cy: p.y - 5, r: 3.5 }, hp);
+        var odd = n % 2 === 1, outside = (h === "P1" && odd) || (h === "P2" && !odd);
+        var lx = h === "P1" ? (odd ? 474 : 547) : (odd ? 853 : 926);
+        txt(pg, lx, p.y + 4, name, 11, odd ? "end" : "start", null, null, "hplabel" + (outside ? " out" : ""));
+      }
+    });
+  }
+  function boardLed(g, name, x, y, on, off, lab, anchor, dx, dy) {
+    var lg = el("g", { class: "board-led", "data-led": name }, g);
+    el("circle", { class: "led-glow", cx: x, cy: y, r: 18, fill: on, filter: "url(#glow)" }, lg);
+    el("rect", { class: "led", x: x - 10, y: y - 8, width: 20, height: 16, rx: 3, fill: off, "data-on": on, "data-off": off }, lg);
+    txt(g, x + dx, y + dy, lab, 11, anchor);
+  }
+
+  // Dessin des composants
+  function partEl(id) { return svg.querySelector('.part[data-id="' + id + '"]'); }
+  function buildParts() {
+    var g = $("parts");
+    g.innerHTML = "";
+    config.components.forEach(function (c) {
+      var size = partSize(c);
+      var pg = el("g", { class: "part", "data-id": c.id, transform: "translate(" + c.x + "," + c.y + ")" }, g);
+      el("rect", { class: "outline", x: -8, y: -8, width: size.w + 16, height: size.h + 16, rx: 10 }, pg);
+      drawPart[c.type](pg, c, size);
+      Object.keys(PARTS[c.type].terms).forEach(function (t) {
+        var o = PARTS[c.type].terms[t];
+        el("circle", { class: "term" + (wireOf(c.id + "." + t) ? " wired" : ""), cx: o[0], cy: o[1], r: 7, "data-term": c.id + "." + t }, pg);
+      });
+      var ok = c.state && c.state.ok, st = el("g", { class: "pstatus" }, pg);
+      el("circle", { cx: size.w - 2, cy: -2, r: 10, fill: ok ? "#16a34a" : "#f59e0b", stroke: "#fff", "stroke-width": 2 }, st);
+      txt(st, size.w - 2, 2.5, ok ? "✓" : "!", 12, "middle", "#fff", 700);
+      txt(pg, size.w / 2, size.h + 18, label(c), 12, "middle", "#334155", 600);
+      if (selected && selected.kind === "part" && selected.id === c.id) pg.classList.add("sel");
+    });
+  }
+  var drawPart = {
+    led: function (g, c) {
+      el("line", { x1: 20, y1: 50, x2: 20, y2: 104, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("line", { x1: 40, y1: 50, x2: 40, y2: 114, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("circle", { class: "led-glow", cx: 30, cy: 28, r: 26, fill: c.color, filter: "url(#glow)" }, g);
+      el("rect", { x: 10, y: 40, width: 40, height: 10, rx: 2, fill: c.color, opacity: .55 }, g);
+      el("path", { class: "dome", d: "M12 42 V26 a18 18 0 0 1 36 0 V42 Z", fill: c.color, "fill-opacity": .35, stroke: c.color, "stroke-width": 2 }, g);
+      txt(g, 8, 100, "−", 14, "middle", "#334155", 700);
+      txt(g, 52, 110, "+", 14, "middle", "#334155", 700);
+    },
+    button: function (g, c) {
+      el("line", { x1: 15, y1: 80, x2: 15, y2: 96, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("line", { x1: 75, y1: 80, x2: 75, y2: 96, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("rect", { x: 5, y: 10, width: 80, height: 72, rx: 6, fill: "#374151" }, g);
+      var cap = el("circle", { class: "cap", cx: 45, cy: 46, r: 24, fill: "#d1d5db", stroke: "#6b7280", "stroke-width": 3, style: "transform-origin: 45px 46px" }, g);
+      holdButton(cap, c.id);
+      txt(g, 15, 76, "1", 10, "middle", "#e5e7eb");
+      txt(g, 75, 76, "2", 10, "middle", "#e5e7eb");
+    },
+    pot: function (g, c) {
+      el("rect", { x: 0, y: 0, width: 124, height: 136, rx: 8, fill: "#1e3a8a" }, g);
+      el("circle", { cx: 62, cy: 52, r: 38, fill: "#9ca3af" }, g);
+      el("circle", { cx: 62, cy: 52, r: 30, fill: "#e5e7eb", stroke: "#6b7280", "stroke-width": 2 }, g);
+      el("line", { class: "knob", x1: 62, y1: 52, x2: 62, y2: 26, stroke: "#111827", "stroke-width": 4, "stroke-linecap": "round", transform: "rotate(" + (-135 + 2.7 * c.percent) + " 62 52)" }, g);
+      var fo = el("foreignObject", { x: 6, y: 92, width: 112, height: 30 }, g);
+      fo.innerHTML = '<div xmlns="http://www.w3.org/1999/xhtml" class="fo"><input type="range" min="0" max="100" step="1" value="' + c.percent +
+        '" data-set="' + c.id + '|percent" aria-label="Position du potentiomètre"><div class="r" style="justify-content:center"><span data-out="' + c.id + '"></span></div></div>';
+      ["VCC", "OUT", "GND"].forEach(function (t) {
+        var o = PARTS.pot.terms[t];
+        el("line", { x1: o[0], y1: 136, x2: o[0], y2: 152, stroke: "#9ca3af", "stroke-width": 3 }, g);
+        txt(g, o[0], 131, t, 9, "middle", "#dbeafe", 600);
+      });
+    },
+    bme280: function (g, c) {
+      el("rect", { x: 0, y: 0, width: 150, height: 166, rx: 8, fill: "#6d28d9" }, g);
+      ["VCC", "GND", "SCL", "SDA"].forEach(function (t) { txt(g, PARTS.bme280.terms[t][0], 34, t, 10, "middle", "#ede9fe", 600); });
+      el("rect", { x: 62, y: 42, width: 26, height: 26, rx: 2, fill: "#d1d5db" }, g);
+      txt(g, 75, 82, "BME280 · " + c.address, 10, "middle", "#ede9fe");
+      var fo = el("foreignObject", { x: 8, y: 88, width: 134, height: 74 }, g);
+      fo.innerHTML = '<div xmlns="http://www.w3.org/1999/xhtml" class="fo">' +
+        '<div>Température</div><div class="r"><input type="range" min="-20" max="60" step="0.5" value="' + c.temperature + '" data-set="' + c.id + '|temperature" aria-label="Température"><span data-val="' + c.id + '|temperature"></span></div>' +
+        '<div>Humidité</div><div class="r"><input type="range" min="0" max="100" step="1" value="' + c.humidity + '" data-set="' + c.id + '|humidity" aria-label="Humidité"><span data-val="' + c.id + '|humidity"></span></div></div>';
+    },
+    st7789: function (g, c, size) {
+      el("rect", { x: 0, y: 0, width: 200, height: size.h, rx: 8, fill: "#0f3d6e" }, g);
+      ["GND", "VCC", "SCL", "SDA", "RES", "DC", "BLK"].forEach(function (t) { txt(g, PARTS.st7789.terms[t][0], 34, t, 9, "middle", "#dbeafe", 600); });
+      var sh = Number(c.height) === 320 ? 213 : 160;
+      el("rect", { x: 16, y: 46, width: 168, height: sh + 8, rx: 3, fill: "#000" }, g);
+      el("image", { class: "screen", x: 20, y: 50, width: 160, height: sh, preserveAspectRatio: "none", style: "image-rendering: pixelated" }, g);
+      txt(g, 100, 50 + sh / 2, "en attente d'image", 11, "middle", "#6b7280", null, "screen-wait");
+      txt(g, 100, size.h - 12, "ST7789 · 240×" + c.height, 10, "middle", "#dbeafe");
+    },
+    // Ecran tactile : l'image de l'ecran a l'echelle 1, et la souris joue le doigt (appui, glisser, relacher).
+    touch: function (g, c, size) {
+      var sh = Number(c.height) === 320 ? 320 : 240;
+      el("rect", { x: 0, y: 0, width: size.w, height: size.h, rx: 8, fill: "#1e293b" }, g);
+      el("rect", { x: 190, y: 24, width: 80, height: 18, rx: 4, fill: "#0e7490", opacity: .55 }, g);
+      Object.keys(PARTS.touch.terms).forEach(function (t) { txt(g, PARTS.touch.terms[t][0], 36, t, t.length > 3 ? 7.5 : 9, "middle", "#e2e8f0", 600); });
+      txt(g, 95, 48, "écran (SPI)", 8, "middle", "#94a3b8");
+      txt(g, 230, 48, "tactile (I2C)", 8, "middle", "#a5f3fc");
+      el("rect", { x: 14, y: 53, width: 247, height: sh + 7, rx: 3, fill: "#000" }, g);
+      el("image", { class: "screen", x: 17.5, y: 56.5, width: 240, height: sh, preserveAspectRatio: "none", style: "image-rendering: pixelated" }, g);
+      txt(g, 137, 56 + sh / 2, "en attente d'image", 11, "middle", "#6b7280", null, "screen-wait");
+      var pad = el("rect", { class: "touchpad", x: 17.5, y: 56.5, width: 240, height: sh, fill: "transparent" }, g);
+      var dot = el("circle", { class: "touch-dot", cx: 0, cy: 0, r: 9, fill: "rgba(56, 189, 248, .35)", stroke: "#38bdf8", "stroke-width": 2, display: "none" }, g);
+      txt(g, size.w / 2, size.h - 10, "Écran tactile · 240×" + sh + " · FT5336", 10, "middle", "#cbd5e1");
+      var down = false, last = 0;
+      function at(e) {
+        var r = pad.getBoundingClientRect();
+        var x = Math.max(0, Math.min(239, Math.round((e.clientX - r.left) / r.width * 240)));
+        var y = Math.max(0, Math.min(sh - 1, Math.round((e.clientY - r.top) / r.height * sh)));
+        dot.setAttribute("cx", 17.5 + x); dot.setAttribute("cy", 56.5 + y);
+        return { x: x, y: y };
+      }
+      function touch(action, e) {
+        var p = at(e);
+        send("TOUCH|" + c.id + "|" + action + "|" + p.x + "|" + p.y);
+        pushHist(touchLog, { id: c.id, action: action, x: p.x, y: p.y, t: Date.now() }, 300);
+      }
+      pad.addEventListener("pointerdown", function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        pad.setPointerCapture(e.pointerId);
+        down = true; dot.setAttribute("display", "block");
+        touch("down", e);
+      });
+      pad.addEventListener("pointermove", function (e) {
+        if (!down || Date.now() - last < 40) return;   // ~25 positions par seconde au plus
+        last = Date.now();
+        touch("move", e);
+      });
+      function up(e) {
+        if (!down) return;
+        down = false; dot.setAttribute("display", "none");
+        touch("up", e);
+      }
+      pad.addEventListener("pointerup", up);
+      pad.addEventListener("pointercancel", up);
+    },
+    rgb: function (g) {
+      [["R", 14, 118], ["K", 28, 128], ["G", 42, 118], ["B", 56, 118]].forEach(function (l) {
+        el("line", { x1: l[1], y1: 54, x2: l[1], y2: l[2], stroke: "#9ca3af", "stroke-width": 3 }, g);
+      });
+      el("circle", { class: "rgb-glow", cx: 35, cy: 30, r: 30, fill: "#000", filter: "url(#glow)", opacity: 0 }, g);
+      el("rect", { x: 11, y: 44, width: 48, height: 10, rx: 2, fill: "#e5e7eb", opacity: .7 }, g);
+      el("path", { class: "rgb-dome", d: "M13 46 V30 a22 22 0 0 1 44 0 V46 Z", fill: "#e5e7eb", "fill-opacity": .45, stroke: "#9ca3af", "stroke-width": 2 }, g);
+      [["R", 14], ["−", 28], ["G", 42], ["B", 56]].forEach(function (l) { txt(g, l[1], 112, l[0], 10, "middle", "#334155", 700); });
+    },
+    switch: function (g, c) {
+      el("line", { x1: 25, y1: 56, x2: 25, y2: 78, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("line", { x1: 75, y1: 56, x2: 75, y2: 78, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("rect", { x: 4, y: 8, width: 92, height: 48, rx: 6, fill: "#374151" }, g);
+      var lever = el("g", { class: "lever", role: "switch", tabindex: 0, "aria-label": "Basculer l'interrupteur" }, g);
+      el("rect", { x: 18, y: 20, width: 64, height: 24, rx: 5, fill: "#9ca3af" }, lever);
+      el("rect", { class: "sw-knob", x: 20, y: 22, width: 30, height: 20, rx: 4, fill: "#f9fafb", stroke: "#6b7280" }, lever);
+      txt(g, 50, 17, "OFF        ON", 8, "middle", "#d1d5db");
+      txt(g, 25, 70, "1", 10, "middle", "#334155", 700);
+      txt(g, 75, 70, "2", 10, "middle", "#334155", 700);
+      function flip(e) {
+        e.preventDefault(); e.stopPropagation();
+        var on = !btnState[c.id];
+        btnState[c.id] = on;
+        var p = partEl(c.id); if (p) p.classList.toggle("pressed", on);
+        send("BUTTON|" + c.id + "|" + (on ? "press" : "release"));
+      }
+      lever.addEventListener("pointerdown", flip);
+      lever.addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") flip(e); });
+    },
+    buzzer: function (g) {
+      el("line", { x1: 25, y1: 60, x2: 25, y2: 88, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("line", { x1: 45, y1: 60, x2: 45, y2: 88, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      el("circle", { cx: 35, cy: 32, r: 28, fill: "#111827" }, g);
+      el("circle", { cx: 35, cy: 32, r: 5, fill: "#4b5563" }, g);
+      txt(g, 18, 16, "+", 12, "middle", "#e5e7eb", 700);
+      var w = el("g", { class: "waves" }, g);
+      el("path", { d: "M66 18a20 20 0 0 1 0 28", stroke: "#f59e0b", "stroke-width": 3, fill: "none" }, w);
+      el("path", { d: "M4 18a20 20 0 0 0 0 28", stroke: "#f59e0b", "stroke-width": 3, fill: "none" }, w);
+      txt(g, 25, 80, "+", 11, "middle", "#334155", 700);
+      txt(g, 45, 80, "−", 11, "middle", "#334155", 700);
+    },
+    seg7: function (g) {
+      el("rect", { x: 0, y: 0, width: 150, height: 172, rx: 6, fill: "#1f2937" }, g);
+      var S = { a: [52, 20, 46, 10], b: [98, 28, 10, 50], c: [98, 86, 10, 50], d: [52, 134, 46, 10], e: [42, 86, 10, 50], f: [42, 28, 10, 50], g: [52, 77, 46, 10] };
+      Object.keys(S).forEach(function (s) { var r = S[s]; el("rect", { class: "seg", "data-s": s, x: r[0], y: r[1], width: r[2], height: r[3], rx: 4, fill: "#3a1a1a" }, g); });
+      el("circle", { class: "seg", "data-s": "dp", cx: 120, cy: 140, r: 5, fill: "#3a1a1a" }, g);
+      ["A", "B", "C", "D", "E", "F", "G", "DP", "COM"].forEach(function (t, i) {
+        var x = 15 + i * 15;
+        el("line", { x1: x, y1: 172, x2: x, y2: 192, stroke: "#9ca3af", "stroke-width": 2.5 }, g);
+        txt(g, x, 166, t === "COM" ? "−" : t.toLowerCase(), 9, "middle", "#d1d5db", 600);
+      });
+    },
+    ldr: function (g, c) {
+      ["VCC", "OUT", "GND"].forEach(function (t) {
+        var o = PARTS.ldr.terms[t];
+        el("line", { x1: o[0], y1: 136, x2: o[0], y2: 148, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      });
+      el("rect", { x: 0, y: 0, width: 110, height: 136, rx: 8, fill: "#0f766e" }, g);
+      el("circle", { cx: 55, cy: 34, r: 20, fill: "#fde68a" }, g);
+      el("path", { d: "M41 34h6l3-6 5 12 4-12 4 6h5", stroke: "#92400e", "stroke-width": 2, fill: "none" }, g);
+      var fo = el("foreignObject", { x: 6, y: 60, width: 98, height: 56 }, g);
+      fo.innerHTML = '<div xmlns="http://www.w3.org/1999/xhtml" class="fo"><div>Lumière</div><input type="range" min="0" max="1000" step="10" value="' + c.lux +
+        '" data-set="' + c.id + '|lux" aria-label="Lumière"><div class="r" style="justify-content:center"><span data-val="' + c.id + '|lux"></span></div></div>';
+      ["VCC", "OUT", "GND"].forEach(function (t) { txt(g, PARTS.ldr.terms[t][0], 131, t, 9, "middle", "#ccfbf1", 600); });
+    },
+    tmp36: function (g, c) {
+      ["VCC", "OUT", "GND"].forEach(function (t) {
+        var o = PARTS.tmp36.terms[t];
+        el("line", { x1: o[0], y1: 122, x2: o[0], y2: 142, stroke: "#9ca3af", "stroke-width": 3 }, g);
+      });
+      el("rect", { x: 0, y: 0, width: 100, height: 122, rx: 8, fill: "#e5e7eb", stroke: "#9ca3af" }, g);
+      el("path", { d: "M30 8h40v20a20 20 0 0 1-40 0z", fill: "#111827" }, g);
+      txt(g, 50, 30, "TMP36", 9, "middle", "#e5e7eb", 600);
+      var fo = el("foreignObject", { x: 4, y: 54, width: 92, height: 52 }, g);
+      fo.innerHTML = '<div xmlns="http://www.w3.org/1999/xhtml" class="fo" style="color:#111827"><div>Température</div><input type="range" min="-40" max="125" step="0.5" value="' + c.temperature +
+        '" data-set="' + c.id + '|temperature" aria-label="Température"><div class="r" style="justify-content:center"><span data-val="' + c.id + '|temperature"></span></div></div>';
+      ["VCC", "OUT", "GND"].forEach(function (t) { txt(g, PARTS.tmp36.terms[t][0], 117, t, 8, "middle", "#334155", 600); });
+    }
+  };
+
+  // Etats composes (RGB, 7 segments, buzzer)
+  var btnState = {};
+  var COLOR_NAMES = { "100": "rouge", "010": "vert", "001": "bleu", "110": "jaune", "101": "magenta", "011": "cyan", "111": "blanc", "000": "éteinte" };
+  function paintRgb(id) {
+    var p = partEl(id), bits = ["r", "g", "b"].map(function (k) { return ledState[id + "_" + k] ? 1 : 0; });
+    var name = COLOR_NAMES[bits.join("")], h = colorHist[id] = colorHist[id] || [];
+    if (!h.length || h[h.length - 1].c !== name) pushHist(h, { t: Date.now(), c: name }, 300);
+    if (!p) return;
+    var on = bits[0] || bits[1] || bits[2];
+    var col = "rgb(" + (bits[0] ? 255 : 40) + "," + (bits[1] ? 235 : 40) + "," + (bits[2] ? 255 : 40) + ")";
+    var dome = p.querySelector(".rgb-dome"), glow = p.querySelector(".rgb-glow");
+    dome.setAttribute("fill", on ? col : "#e5e7eb");
+    dome.setAttribute("fill-opacity", on ? 1 : .45);
+    glow.setAttribute("fill", col);
+    glow.setAttribute("opacity", on ? .85 : 0);
+  }
+  function paintSeg(id) {
+    var p = partEl(id), key = "";
+    ["a", "b", "c", "d", "e", "f", "g"].forEach(function (s) { key += ledState[id + "_" + s] ? "1" : "0"; });
+    var d = key in SEG_DIGITS ? SEG_DIGITS[key] : -1, h = digitHist[id] = digitHist[id] || [];
+    if (!h.length || h[h.length - 1].d !== d) pushHist(h, { t: Date.now(), d: d }, 300);
+    if (!p) return;
+    p.querySelectorAll(".seg").forEach(function (s) { s.setAttribute("fill", ledState[id + "_" + s.dataset.s] ? "#ff3b30" : "#3a1a1a"); });
+  }
+
+  // Son du buzzer (WebAudio). Les navigateurs n'autorisent le son qu'apres un geste de l'utilisateur.
+  var audio = null, tones = {}, soundOn = true;
+  try { soundOn = localStorage.getItem("etabli-son") !== "0"; } catch (e) {}
+  document.addEventListener("pointerdown", function () {
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === "suspended") audio.resume();
+    } catch (e) {}
+  }, true);
+  function buzz(id, on) {
+    if (on && soundOn && audio && !tones[id]) {
+      var osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = "square"; osc.frequency.value = 2200; gain.gain.value = 0.035;
+      osc.connect(gain); gain.connect(audio.destination); osc.start();
+      tones[id] = osc;
+    } else if ((!on || !soundOn) && tones[id]) {
+      try { tones[id].stop(); } catch (e) {}
+      delete tones[id];
+    }
+  }
+
+  function paintLed(name) {
+    var on = !!ledState[name];
+    var b = svg.querySelector('.board-led[data-led="' + name + '"]');
+    if (b) { b.classList.toggle("on", on); var r = b.querySelector(".led"); r.setAttribute("fill", on ? r.dataset.on : r.dataset.off); }
+    var m = /^(.+)_([a-z]+)$/.exec(name), owner = m && comp(m[1]);
+    if (owner && owner.type === "rgb") paintRgb(m[1]);
+    if (owner && owner.type === "seg7") paintSeg(m[1]);
+    var c = comp(name), p = partEl(name);
+    if (c && c.type === "buzzer") buzz(name, on);
+    if (p) { p.classList.toggle("on", on); var dome = p.querySelector(".dome"); if (dome) dome.setAttribute("fill-opacity", on ? 1 : .35); }
+  }
+
+  function holdButton(target, name) {
+    var down = false;
+    function press(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      if (down) return;
+      down = true;
+      var p = target.closest(".part, #user-button");
+      if (p) p.classList.add("pressed");
+      send("BUTTON|" + name + "|press");
+    }
+    function release() {
+      if (!down) return;
+      down = false;
+      var p = target.closest(".part, #user-button");
+      if (p) p.classList.remove("pressed");
+      send("BUTTON|" + name + "|release");
+    }
+    target.addEventListener("pointerdown", press);
+    target.addEventListener("pointerup", release);
+    target.addEventListener("pointerleave", release);
+    target.addEventListener("pointercancel", release);
+    target.addEventListener("keydown", function (e) { if (e.key === " " || e.key === "Enter") press(e); });
+    target.addEventListener("keyup", function (e) { if (e.key === " " || e.key === "Enter") release(); });
+    window.addEventListener("blur", release);
+  }
+
+  // Curseurs (sur les composants et dans le panneau de droite)
+  function valueText(field, v) {
+    if (field === "percent") return (v * 3.3 / 100).toFixed(2).replace(".", ",") + " V · " + Math.round(v * 4095 / 100);
+    if (field === "lux") return Math.round(v) + " lux · " + (v / 1000 * 3.3).toFixed(2).replace(".", ",") + " V";
+    if (field === "temperature") return Number(v).toFixed(1).replace(".", ",") + " °C";
+    return Math.round(v) + " %";
+  }
+  function syncValue(key, v, source) {
+    var parts = key.split("|"), c = comp(parts[0]);
+    if (c) c[parts[1]] = Number(v);
+    document.querySelectorAll('[data-set="' + key + '"]').forEach(function (r) { if (r !== source) r.value = v; });
+    document.querySelectorAll('[data-val="' + key + '"], [data-out="' + parts[0] + '"]').forEach(function (o) {
+      if (o.dataset.out && parts[1] !== "percent") return;
+      o.textContent = valueText(parts[1], Number(v));
+    });
+    if (parts[1] === "percent") {
+      var knob = partEl(parts[0]) && partEl(parts[0]).querySelector(".knob");
+      if (knob) knob.setAttribute("transform", "rotate(" + (-135 + 2.7 * v) + " 62 52)");
+    }
+  }
+  var pendingSet = {};
+  document.addEventListener("input", function (e) {
+    var r = e.target;
+    if (!r.dataset || !r.dataset.set) return;
+    syncValue(r.dataset.set, r.value, r);
+    clearTimeout(pendingSet[r.dataset.set]);
+    pendingSet[r.dataset.set] = setTimeout(function () { send("SET|" + r.dataset.set + "|" + r.value); }, 60);
+  });
+
+  // Ecran : le modele ST7789 de Renode lit les pixels octet faible en premier,
+  // un vrai ecran octet fort en premier : on remet l'ordre d'un vrai ecran.
+  var swapBytes = true;
+  function setFrame(name, value) {
+    var i = value.indexOf("|"), size = value.slice(0, i).split(","), png = value.slice(i + 1), p = partEl(name);
+    if (!p) return;
+    var img = new Image();
+    img.onload = function () {
+      var cv = document.createElement("canvas");
+      cv.width = Number(size[0]); cv.height = Number(size[1]);
+      var ctx = cv.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      if (swapBytes) {
+        var px = ctx.getImageData(0, 0, cv.width, cv.height), d = px.data;
+        for (var k = 0; k < d.length; k += 4) {
+          var v = ((d[k] >> 3) << 11) | ((d[k + 1] >> 2) << 5) | (d[k + 2] >> 3);
+          v = ((v & 0xFF) << 8) | (v >> 8);
+          var r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
+          d[k] = (r << 3) | (r >> 2); d[k + 1] = (g << 2) | (g >> 4); d[k + 2] = (b << 3) | (b >> 2);
+        }
+        ctx.putImageData(px, 0, 0);
+      }
+      screens[name] = cv;
+      var im = p.querySelector("image.screen");
+      if (im) im.setAttribute("href", cv.toDataURL());
+      var w = p.querySelector(".screen-wait");
+      if (w) w.remove();
+    };
+    img.src = "data:image/png;base64," + png;
+  }
+
+  // Fils
+  function wireColor(w, i) {
+    var t = w.from.split(".")[1], name = hpName(w.to);
+    if (name === "GND" || t === "GND" || t === "K") return "#1f2937";
+    if (pinCat(name) === "v3" || name === "5V" || t === "VCC") return "#dc2626";
+    return WIRE_COLORS[i % WIRE_COLORS.length];
+  }
+  function wirePath(a, b) {
+    var dx = Math.max(40, Math.abs(b.x - a.x) / 2), s = b.x > a.x ? 1 : -1;
+    return "M" + a.x + " " + a.y + " C" + (a.x + s * dx) + " " + a.y + " " + (b.x - s * dx) + " " + b.y + " " + b.x + " " + b.y;
+  }
+  function buildWires() {
+    var g = $("wires");
+    g.innerHTML = "";
+    config.wires.forEach(function (w, i) {
+      var c = comp(w.from.split(".")[0]);
+      if (!c) return;
+      var d = wirePath(termPos(c, w.from.split(".")[1]), hpPos(w.to));
+      var wg = el("g", { class: "wire-group", "data-wire": w.id }, g);
+      el("path", { class: "wire" + (selected && selected.kind === "wire" && selected.id === w.id ? " sel" : ""), d: d, stroke: wireColor(w, i) }, wg);
+      el("path", { class: "wire-hit", d: d }, wg);
+    });
+  }
+
+  // Broches en direct
+  function setPins(value) {
+    var now = Date.now(), fresh = value !== lastPins;
+    lastPins = value;
+    value.split(";").forEach(function (part) {
+      var p = part[0], regs = part.slice(2).split(",").map(function (h) { return parseInt(h, 16) >>> 0; });
+      if (p === "X") { irqState.imr = regs[0]; irqState.rtsr = regs[1]; irqState.ftsr = regs[2]; return; }
+      if (p === "N") { irqState.iser = regs; return; }
+      for (var n = 0; n < 16; n++) {
+        var mode = (regs[0] >>> (2 * n)) & 3, name = "P" + p + n;
+        var st = pinState[name] = { mode: mode, level: mode === 1 ? (regs[2] >>> n) & 1 : (regs[1] >>> n) & 1 };
+        var h = pinHist[name];
+        if (!h) pinHist[name] = [{ t: now, v: st.level, first: true }];
+        else if (fresh && h[h.length - 1].v !== st.level) pushHist(h, { t: now, v: st.level }, 300);
+      }
+    });
+    if (!config) return;
+    svg.querySelectorAll(".hp.gpio").forEach(function (g) {
+      var st = pinState[hpName(g.dataset.hp)];
+      if (!st) return;
+      g.classList.remove("m-out", "m-af", "m-an", "hi");
+      if (MODE_CLASS[st.mode]) g.classList.add(MODE_CLASS[st.mode]);
+      if (st.level) g.classList.add("hi");
+    });
+    var live = $("pin-live");
+    if (live && selected && selected.kind === "pin") live.textContent = pinLiveText(hpName(selected.id));
+  }
+  function pinLiveText(name) {
+    var st = pinState[name];
+    return st ? MODES[st.mode] + " · niveau " + st.level : "—";
+  }
+  function pinFunctions(name) {
+    var f = [];
+    if (name in ADC) f.push("entrée analogique (ADC1 canal " + ADC[name] + ")");
+    Object.keys(I2C).forEach(function (b) {
+      if (I2C[b][0].indexOf(name) >= 0) f.push(b.toUpperCase() + " SCL");
+      if (I2C[b][1].indexOf(name) >= 0) f.push(b.toUpperCase() + " SDA");
+    });
+    Object.keys(SPI).forEach(function (b) {
+      if (SPI[b][0].indexOf(name) >= 0) f.push(b.toUpperCase() + " SCK");
+      if (SPI[b][1].indexOf(name) >= 0) f.push(b.toUpperCase() + " MOSI");
+    });
+    if (name === "PA2") f.push("USART2 TX"); if (name === "PA3") f.push("USART2 RX");
+    return f;
+  }
+
+  // Bulle d'info
+  var tip = $("tip");
+  function showTip(e, html) {
+    var r = $("stage").getBoundingClientRect();
+    tip.innerHTML = html;
+    tip.style.display = "block";
+    var x = e.clientX - r.left + 16, y = e.clientY - r.top + 16;
+    if (x + tip.offsetWidth > r.width - 8) x = e.clientX - r.left - tip.offsetWidth - 12;
+    if (y + tip.offsetHeight > r.height - 8) y = e.clientY - r.top - tip.offsetHeight - 12;
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+  function tipFor(target) {
+    var hp = target.closest(".hp"), term = target.closest(".term"), wire = target.closest("[data-wire]");
+    if (hp) {
+      var id = hp.dataset.hp, name = hpName(id), cat = pinCat(name), html = "<b>" + esc(name) + "</b> <span class='k'>" + id + "</span>";
+      if (cat === "gpio") {
+        html += "<br>" + pinLiveText(name);
+        var fn = pinFunctions(name);
+        if (fn.length) html += "<br><span class='k'>Peut servir de :</span> " + esc(fn.join(", "));
+        if (config.boardPins[name]) html += "<br><span class='k'>Sur la carte :</span> " + esc(config.boardPins[name]);
+      } else {
+        html += "<br>" + (cat === "gnd" ? "masse (0 V)" : cat === "v3" ? "alimentation 3,3 V" : cat === "v5" ? "alimentation 5 V" : name === "NC" ? "non connectée" : "broche spéciale");
+      }
+      var on = config.wires.filter(function (w) { return w.to === id; });
+      if (on.length) html += "<br><span class='k'>Fils :</span> " + on.map(function (w) { var c = comp(w.from.split(".")[0]); return esc((c ? label(c) : "") + " " + tnOf(w.from)); }).join(", ");
+      if (pending && pending.term) html += "<br>" + (fits(pending.term, name) ? "✓ compatible" : "⚠ pas la broche attendue");
+      return html;
+    }
+    if (term) {
+      var p = term.dataset.term.split("."), c = comp(p[0]), w = wireOf(term.dataset.term);
+      return "<b>" + esc(tn(c.type, p[1])) + "</b> <span class='k'>" + esc(label(c)) + "</span><br><span class='k'>À relier à :</span> " +
+        esc(WANT[c.type][p[1]] || "") + (w ? "<br>Relié à " + esc(hpName(w.to)) + " (" + w.to + ")" : "<br><span class='k'>Glisse vers une broche, ou clique puis clique la broche.</span>");
+    }
+    if (wire) {
+      var wd = config.wires.filter(function (x) { return x.id === wire.dataset.wire; })[0];
+      if (!wd) return null;
+      var cw = comp(wd.from.split(".")[0]);
+      return "<b>Fil</b><br>" + esc(label(cw) + " · " + tnOf(wd.from)) + " → " + esc(hpName(wd.to)) + " (" + wd.to + ")<br><span class='k'>Clic pour le sélectionner, Suppr pour l'enlever.</span>";
+    }
+    return null;
+  }
+
+  // Cablage guide
+  function startPending(p) {
+    pending = p;
+    svg.classList.add("wiring");
+    svg.classList.toggle("from-pin", !!p.hp);
+    svg.querySelectorAll(".term.active").forEach(function (x) { x.classList.remove("active"); });
+    if (p.term) {
+      var t = svg.querySelector('.term[data-term="' + p.term + '"]');
+      if (t) t.classList.add("active");
+      svg.querySelectorAll(".hp").forEach(function (h) {
+        var ok = fits(p.term, hpName(h.dataset.hp));
+        h.classList.toggle("valid", ok);
+        h.classList.toggle("dim", !ok);
+      });
+      var part = p.term.split("."), c = comp(part[0]);
+      $("banner").innerHTML = "Relie <b>" + esc(tn(c.type, part[1])) + "</b> de « " + esc(label(c)) + " » à " + esc(WANT[c.type][part[1]] || "une broche") +
+        ". Les broches compatibles sont entourées en vert. <kbd>Échap</kbd> pour annuler.";
+    } else {
+      $("banner").innerHTML = "Clique maintenant sur une borne (pastille dorée) d'un composant pour la relier à <b>" + esc(hpName(p.hp)) + "</b>. <kbd>Échap</kbd> pour annuler.";
+    }
+    $("banner").classList.add("show");
+  }
+  function cancelPending() {
+    pending = null;
+    $("pending").setAttribute("d", "");
+    svg.classList.remove("wiring", "from-pin");
+    svg.querySelectorAll(".term.active").forEach(function (x) { x.classList.remove("active"); });
+    svg.querySelectorAll(".hp.valid, .hp.dim").forEach(function (h) { h.classList.remove("valid", "dim"); });
+    $("banner").classList.remove("show");
+  }
+  function makeWire(term, hp) {
+    cancelPending();
+    if (wireOf(term)) { toast("Cette borne est déjà reliée : supprime d'abord son fil.", true); return; }
+    if (hpName(hp) === "NC") { toast(hp + " n'est reliée à rien sur la carte (NC).", true); return; }
+    send("WIRE|" + JSON.stringify({ from: term, to: hp }));
+  }
+
+  // Souris sur l'etabli
+  var act = null;   // geste en cours : {kind: "pan" | "drag" | "wire", ...}
+  svg.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    var t = e.target;
+    if (t.closest("input, foreignObject, .cap, .lever, .touchpad, #user-button")) return;
+    hideTip();
+    var term = t.closest(".term"), hp = t.closest(".hp"), wire = t.closest("[data-wire]"), part = t.closest(".part");
+    var start = { x: e.clientX, y: e.clientY };
+    if (pending && (term || hp)) { act = { kind: "finish", start: start }; }
+    else if (term) { act = { kind: "wire", start: start }; startPending({ term: term.dataset.term }); select({ kind: "part", id: term.dataset.term.split(".")[0] }, true); }
+    else if (hp) { act = { kind: "wire", start: start }; startPending({ hp: hp.dataset.hp }); select({ kind: "pin", id: hp.dataset.hp }, true); }
+    else if (wire) { act = { kind: "wireclick", start: start, id: wire.dataset.wire }; }
+    else if (part) {
+      var c = comp(part.dataset.id), m = toSvg(e);
+      act = { kind: "drag", start: start, el: part, c: c, dx: m.x - c.x, dy: m.y - c.y, x0: c.x, y0: c.y };
+      part.classList.add("dragging");
+    } else {
+      act = { kind: "pan", start: start, v: { x: view.x, y: view.y }, k: view.w / svg.getBoundingClientRect().width };
+    }
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+
+  svg.addEventListener("pointermove", function (e) {
+    var moved = act && Math.abs(e.clientX - act.start.x) + Math.abs(e.clientY - act.start.y) > 5;
+    if (act && act.kind === "pan") {
+      if (!moved && !act.moving) return;
+      act.moving = true;
+      svg.classList.add("panning");
+      var ctm = svg.getScreenCTM();
+      view.x = act.v.x - (e.clientX - act.start.x) / ctm.a;
+      view.y = act.v.y - (e.clientY - act.start.y) / ctm.d;
+      applyView();
+      return;
+    }
+    if (act && act.kind === "drag") {
+      if (!moved && !act.moving) return;
+      act.moving = true;
+      var m = toSvg(e);
+      act.c.x = Math.round(m.x - act.dx); act.c.y = Math.round(m.y - act.dy);
+      act.el.setAttribute("transform", "translate(" + act.c.x + "," + act.c.y + ")");
+      buildWires();
+      return;
+    }
+    if (pending) {
+      var p = toSvg(e), a = pending.term ? termPos(comp(pending.term.split(".")[0]), pending.term.split(".")[1]) : hpPos(pending.hp);
+      $("pending").setAttribute("d", wirePath(a, { x: p.x, y: p.y }));
+      if (act && act.kind === "wire" && moved) act.dragged = true;
+    }
+    var under = act ? null : tipFor(e.target);
+    if (!act && pending) under = tipFor(e.target);
+    if (under) showTip(e, under); else hideTip();
+  });
+
+  svg.addEventListener("pointerup", function (e) {
+    if (!act) return;
+    try { svg.releasePointerCapture(e.pointerId); } catch (err) {}
+    var a = act, target = document.elementFromPoint(e.clientX, e.clientY) || svg;
+    act = null;
+    svg.classList.remove("panning");
+    var hp = target.closest && target.closest(".hp"), term = target.closest && target.closest(".term");
+    if (a.kind === "drag") {
+      a.el.classList.remove("dragging");
+      if (a.moving && (a.c.x !== a.x0 || a.c.y !== a.y0)) send("MOVE|" + a.c.id + "|" + a.c.x + "|" + a.c.y);
+      select({ kind: "part", id: a.c.id });
+    } else if (a.kind === "pan") {
+      if (!a.moving) { cancelPending(); select(null); }
+    } else if (a.kind === "wireclick") {
+      cancelPending(); select({ kind: "wire", id: a.id });
+    } else if (a.kind === "wire") {
+      if (a.dragged) {                                   // fil tire jusqu'a une cible
+        if (pending && pending.term && hp) makeWire(pending.term, hp.dataset.hp);
+        else if (pending && pending.hp && term) makeWire(term.dataset.term, pending.hp);
+        else cancelPending();
+      }                                                  // sinon : simple clic, on attend la cible
+    } else if (a.kind === "finish") {
+      if (pending.term && hp) makeWire(pending.term, hp.dataset.hp);
+      else if (pending.hp && term) makeWire(term.dataset.term, pending.hp);
+      else if (term && pending.term === term.dataset.term) cancelPending();
+      else if (term) { startPending({ term: term.dataset.term }); select({ kind: "part", id: term.dataset.term.split(".")[0] }, true); }
+      else if (hp) { startPending({ hp: hp.dataset.hp }); select({ kind: "pin", id: hp.dataset.hp }, true); }
+    }
+  });
+  svg.addEventListener("pointerleave", hideTip);
+
+  // Clavier
+  document.addEventListener("keydown", function (e) {
+    if (e.target.closest && e.target.closest("input, select, textarea")) { if (e.key === "Escape") e.target.blur(); return; }
+    var k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && k === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && (k === "y" || (k === "z" && e.shiftKey))) { e.preventDefault(); redo(); return; }
+    if (e.key === "Escape") { if (pending) cancelPending(); else select(null); closeMenus(); }
+    if ((e.key === "Delete" || e.key === "Backspace") && selected) {
+      e.preventDefault();
+      if (selected.kind === "wire") { send("UNWIRE|" + selected.id); select(null); }
+      if (selected.kind === "part") removePart(selected.id);
+    }
+    if (k === "f" && !e.ctrlKey && !e.metaKey) fitView();
+  });
+  function removePart(id) {
+    var c = comp(id);
+    if (c && send("REMOVE|" + id)) { select(null); toast("« " + label(c) + " » retiré avec ses fils — Ctrl+Z pour annuler."); }
+  }
+
+  // Selection et panneau de droite
+  function select(s, keepPending) {
+    selected = s;
+    if (!keepPending) cancelPending();
+    svg.querySelectorAll(".part.sel").forEach(function (p) { p.classList.remove("sel"); });
+    svg.querySelectorAll(".hp.sel").forEach(function (p) { p.classList.remove("sel"); });
+    if (s && s.kind === "part" && partEl(s.id)) partEl(s.id).classList.add("sel");
+    if (s && s.kind === "pin") { var h = svg.querySelector('.hp[data-hp="' + s.id + '"]'); if (h) h.classList.add("sel"); }
+    if (config) buildWires();
+    renderInspector();
+  }
+
+  function renderInspector() {
+    var box = $("inspector"), html = "";
+    if (!config) { box.innerHTML = "<p class='hint'>Connexion à Renode…</p>"; return; }
+    if (selected && selected.kind === "part" && !comp(selected.id)) selected = null;
+    if (selected && selected.kind === "wire" && !config.wires.some(function (w) { return w.id === selected.id; })) selected = null;
+
+    if (!selected) {
+      var bad = config.components.filter(function (c) { return !(c.state && c.state.ok); });
+      html = "<h2>Pour commencer</h2><ol class='steps'><li><b>Glisse</b> un composant de la bibliothèque sur l'établi.</li>" +
+        "<li><b>Tire un fil</b> : appuie sur une pastille dorée du composant et glisse jusqu'à une broche de P1 / P2 (les broches compatibles s'allument en vert).</li>" +
+        "<li>La pastille du composant passe au <b style='color:var(--ok)'>vert</b> quand tout est bien relié.</li></ol>";
+      if (bad.length) html += "<div class='section problems'><h3>À relier</h3>" + bad.map(function (c) {
+        return "<div class='p' data-goto='" + c.id + "'><span>⚠</span><span><b>" + esc(label(c)) + "</b><br>" + esc(c.state && c.state.problem || "pas encore relié") + "</span></div>";
+      }).join("") + "</div>";
+      html += "<div class='section'><h3>Raccourcis</h3><div class='shortcuts'>" +
+        "<span><kbd>Molette</kbd></span><span>zoomer sur le curseur</span>" +
+        "<span>Glisser le fond</span><span>se déplacer</span>" +
+        "<span><kbd>F</kbd></span><span>tout voir</span>" +
+        "<span><kbd>Suppr</kbd></span><span>retirer la sélection</span>" +
+        "<span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span><span>annuler / rétablir</span>" +
+        "<span><kbd>Échap</kbd></span><span>annuler le fil en cours</span></div></div>";
+    } else if (selected.kind === "part") {
+      var c = comp(selected.id), st = c.state || {};
+      html = "<div class='ins-head'><svg width='32' height='32' viewBox='0 0 32 32' aria-hidden='true'>" + TYPES[c.type].icon + "</svg>" +
+        "<input id='i-label' type='text' maxlength='40' value='" + esc(c.label || "") + "' placeholder='" + esc(label(c)) + "' aria-label='Nom du composant'></div>" +
+        "<span class='tag'>" + esc(TYPES[c.type].name + " · " + TYPES[c.type].desc) + "</span>";
+      html += st.ok ? "<div class='status ok'>✓ Bien relié : " + esc(st.summary || "") + "</div>" : "<div class='status ko'>⚠ " + esc(st.problem || "Pas encore relié.") + "</div>";
+      if (st.ok && st.note) html += "<div class='status info'>ℹ " + esc(st.note) + "</div>";
+      html += "<div class='section'><h3>Branchements</h3><div class='terms'>" + Object.keys(PARTS[c.type].terms).map(function (t) {
+        var w = wireOf(c.id + "." + t);
+        return "<div class='t'><span class='name'>" + esc(tn(c.type, t)) + "</span>" +
+          (w ? "<span class='to'>→ " + esc(hpName(w.to)) + " (" + w.to + ")</span>" : "<span class='want'>" + esc(WANT[c.type][t] || "") + "</span>") +
+          "<span class='act'>" + (w ? "<button class='btn small ghost danger' data-unwire='" + w.id + "' aria-label='Supprimer ce fil'>✕</button>" :
+            "<button class='btn small' data-link='" + c.id + "." + t + "'>Relier</button>") + "</span></div>";
+      }).join("") + "</div></div>";
+      if (c.type === "pot" || c.type === "bme280" || c.type === "ldr" || c.type === "tmp36") {
+        var fields = c.type === "pot" ? [["percent", "Position", 0, 100, 1]] :
+          c.type === "ldr" ? [["lux", "Lumière", 0, 1000, 10]] :
+          c.type === "tmp36" ? [["temperature", "Température", -40, 125, 0.5]] :
+          [["temperature", "Température", -20, 60, 0.5], ["humidity", "Humidité", 0, 100, 1]];
+        html += "<div class='section'><h3>Réglage en direct</h3>" + fields.map(function (f) {
+          return "<div class='slider'><label for='s-" + f[0] + "'>" + f[1] + "</label><input id='s-" + f[0] + "' type='range' min='" + f[2] + "' max='" + f[3] + "' step='" + f[4] +
+            "' value='" + c[f[0]] + "' data-set='" + c.id + "|" + f[0] + "'><output data-val='" + c.id + "|" + f[0] + "'>" + valueText(f[0], c[f[0]]) + "</output></div>";
+        }).join("") + (c.type === "bme280" ? "<p class='hint'>La pression n'est pas réglable : le modèle BME280 de Renode la simule avec une résolution d'environ 64 hPa.</p>" : "") + "</div>";
+      }
+      var opts = "";
+      if (c.type === "led") opts = "<div class='field'><label for='i-color'>Couleur</label><select id='i-color'>" + [["#ff4d4d", "rouge"], ["#4dff7c", "verte"], ["#4da3ff", "bleue"], ["#ffd84d", "jaune"], ["#ffffff", "blanche"]]
+        .map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === c.color ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+      if (c.type === "bme280") opts = "<div class='field'><label for='i-addr'>Adresse I2C</label><select id='i-addr'><option" + (c.address === "0x76" ? " selected" : "") + ">0x76</option><option" + (c.address === "0x77" ? " selected" : "") + ">0x77</option></select></div>";
+      if (c.type === "st7789" || c.type === "touch") opts = (c.type === "touch" ? "<p class='hint'>La souris joue le doigt : clique sur l'écran pour toucher, glisse pour déplacer le doigt, relâche pour le lever. Le contrôleur FT5336 (adresse I2C 0x38) envoie une impulsion sur INT à chaque fois.</p>" : "") +
+        "<div class='field'><label for='i-height'>Taille</label><select id='i-height'><option value='240'" + (Number(c.height) === 240 ? " selected" : "") + ">240 × 240</option><option value='320'" + (Number(c.height) === 320 ? " selected" : "") + ">240 × 320</option></select></div>" +
+        "<label class='hint' style='display:flex;gap:6px;align-items:center'><input type='checkbox' id='i-swap'" + (swapBytes ? " checked" : "") + "> Couleurs comme un vrai écran (corrige Renode)</label>";
+      if (c.type === "button") opts = "<p class='hint'>Maintiens le clic sur le bouton dessiné pour appuyer.</p>";
+      if (c.type === "switch") opts = "<p class='hint'>Clique sur le levier pour basculer l'interrupteur (il reste dans sa position).</p>";
+      if (c.type === "buzzer") opts = "<label class='hint' style='display:flex;gap:6px;align-items:center'><input type='checkbox' id='i-sound'" + (soundOn ? " checked" : "") +
+        "> Son activé (bip quand la broche est à 1)</label>";
+      if (c.type === "tmp36") opts = "<p class='hint'>Le TMP36 donne 0,5 V à 0 °C et 10 mV de plus par degré : T(°C) = (tension − 0,5) × 100.</p>";
+      if (c.type === "ldr") opts = "<p class='hint'>Plus il y a de lumière, plus la tension de sortie monte (0 à 3,3 V pour 0 à 1000 lux).</p>";
+      if (c.type === "rgb") opts = "<p class='hint'>Allume plusieurs couleurs à la fois pour les mélanger : rouge + vert = jaune.</p>";
+      if (c.type === "seg7") opts = "<p class='hint'>Cathode commune : un segment s'allume quand sa broche est à 1.</p>";
+      if (opts) html += "<div class='section'><h3>Options</h3>" + opts + "</div>";
+      html += "<div class='section'><button class='btn danger' id='i-remove'>Retirer le composant</button></div>";
+    } else if (selected.kind === "wire") {
+      var w = config.wires.filter(function (x) { return x.id === selected.id; })[0], cw = comp(w.from.split(".")[0]);
+      html = "<h2>Fil</h2><p><b>" + esc(label(cw)) + "</b> · " + esctnOf(w.from) + "<br>→ <b>" + esc(hpName(w.to)) + "</b> (" + w.to + ")</p>" +
+        "<button class='btn danger' id='i-unwire'>Supprimer le fil</button><p class='hint'>Raccourci : <kbd>Suppr</kbd></p>";
+    } else if (selected.kind === "pin") {
+      var name = hpName(selected.id), cat = pinCat(name), on = config.wires.filter(function (x) { return x.to === selected.id; });
+      html = "<h2>Broche " + esc(selected.id) + "</h2><div class='ins-head'><b style='font-size:18px'>" + esc(name) + "</b>" +
+        (cat === "gpio" ? "<span class='tag' id='pin-live'>" + pinLiveText(name) + "</span>" : "") + "</div>";
+      if (cat === "gpio") {
+        var fn = pinFunctions(name);
+        if (fn.length) html += "<p class='hint'>Peut servir de : " + esc(fn.join(", ")) + "</p>";
+      } else html += "<p class='hint'>" + (cat === "gnd" ? "Masse (0 V)." : cat === "v3" ? "Alimentation 3,3 V." : cat === "v5" ? "Alimentation 5 V : trop pour les entrées du microcontrôleur." : "Broche spéciale.") + "</p>";
+      if (config.boardPins[name]) html += "<div class='status info'>Reliée sur la carte à " + esc(config.boardPins[name]) + ".</div>";
+      if (on.length) html += "<div class='section'><h3>Fils</h3><div class='terms'>" + on.map(function (x) {
+        var cc = comp(x.from.split(".")[0]);
+        return "<div class='t'><span class='name'>" + esc(label(cc)) + "</span><span class='want'>" + esc(tnOf(x.from)) + "</span><span class='act'><button class='btn small ghost danger' data-unwire='" + x.id + "' aria-label='Supprimer ce fil'>✕</button></span></div>";
+      }).join("") + "</div></div>";
+      var ps = pinState[name];
+      if (cat === "gpio" && ps && ps.mode === 0 && !on.length && !config.boardPins[name])
+        html += "<div class='section'><h3>Tester l'entrée</h3><div class='row'><button class='btn small' data-drive='1'>Forcer à 1</button><button class='btn small' data-drive='0'>Forcer à 0</button></div></div>";
+      if (pending && pending.hp === selected.id) html += "<div class='status info'>Clique maintenant sur la borne d'un composant pour la relier ici.</div>";
+    }
+    box.innerHTML = html;
+    bindInspector();
+  }
+  function bindInspector() {
+    var box = $("inspector"), c = selected && selected.kind === "part" ? comp(selected.id) : null;
+    var on = function (id, ev, fn) { var x = $(id); if (x) x.addEventListener(ev, fn); };
+    on("i-label", "change", function (e) { send("SET|" + c.id + "|label|" + e.target.value); });
+    on("i-label", "keydown", function (e) { if (e.key === "Enter") e.target.blur(); });
+    on("i-color", "change", function (e) { send("SET|" + c.id + "|color|" + e.target.value); });
+    on("i-addr", "change", function (e) { send("SET|" + c.id + "|address|" + e.target.value); });
+    on("i-height", "change", function (e) { send("SET|" + c.id + "|height|" + e.target.value); });
+    on("i-swap", "change", function (e) { swapBytes = e.target.checked; Object.keys(frames).forEach(function (n) { setFrame(n, frames[n]); }); });
+    on("i-sound", "change", function (e) {
+      soundOn = e.target.checked;
+      try { localStorage.setItem("etabli-son", soundOn ? "1" : "0"); } catch (err) {}
+      Object.keys(ledState).forEach(paintLed);
+    });
+    on("i-remove", "click", function () { removePart(c.id); });
+    on("i-unwire", "click", function () { send("UNWIRE|" + selected.id); select(null); });
+    box.querySelectorAll("[data-unwire]").forEach(function (b) { b.addEventListener("click", function () { send("UNWIRE|" + b.dataset.unwire); }); });
+    box.querySelectorAll("[data-link]").forEach(function (b) { b.addEventListener("click", function () { startPending({ term: b.dataset.link }); }); });
+    box.querySelectorAll("[data-goto]").forEach(function (b) { b.addEventListener("click", function () { var cc = comp(b.dataset.goto); select({ kind: "part", id: cc.id }); centerOn(cc); }); });
+    box.querySelectorAll("[data-drive]").forEach(function (b) {
+      b.addEventListener("click", function () { var n = hpName(selected.id); if (send("DRIVE|" + n + "|" + b.dataset.drive)) toast(n + " forcée à " + b.dataset.drive); });
+    });
+  }
+
+  // Bibliotheque (glisser-deposer)
+  $("library").innerHTML = Object.keys(TYPES).map(function (t) {
+    return "<button class='lib-item' type='button' data-type='" + t + "'><svg width='32' height='32' viewBox='0 0 32 32' aria-hidden='true'>" + TYPES[t].icon +
+      "</svg><span><b>" + TYPES[t].name + "</b><small>" + TYPES[t].desc + "</small></span></button>";
+  }).join("");
+  var libDrag = null;
+  $("library").addEventListener("pointerdown", function (e) {
+    var item = e.target.closest(".lib-item");
+    if (!item || e.button !== 0) return;
+    e.preventDefault();
+    libDrag = { type: item.dataset.type, x: e.clientX, y: e.clientY, ghost: null };
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!libDrag) return;
+    if (!libDrag.ghost && Math.abs(e.clientX - libDrag.x) + Math.abs(e.clientY - libDrag.y) > 6) {
+      libDrag.ghost = document.createElement("div");
+      libDrag.ghost.className = "ghost-part";
+      libDrag.ghost.textContent = "+ " + TYPES[libDrag.type].name;
+      document.body.appendChild(libDrag.ghost);
+    }
+    if (libDrag.ghost) { libDrag.ghost.style.left = e.clientX + "px"; libDrag.ghost.style.top = e.clientY + "px"; }
+  });
+  document.addEventListener("pointerup", function (e) {
+    if (!libDrag) return;
+    var d = libDrag;
+    libDrag = null;
+    if (d.ghost) {
+      d.ghost.remove();
+      var r = $("stage").getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+      var p = toSvg(e), s = PARTS[d.type];
+      addPart(d.type, Math.round(p.x - s.w / 2), Math.round(p.y - s.h / 2));
+    } else if (e.target.closest(".lib-item")) {
+      var spot = freeSpot(d.type);
+      addPart(d.type, spot.x, spot.y);
+    }
+  });
+  function addPart(type, x, y) {
+    if (!config) return;
+    knownIds = config.components.map(function (c) { return c.id; });
+    expectAdd = true;
+    send("ADD|" + JSON.stringify({ type: type, x: x, y: y }));
+  }
+  // Clic dans la bibliotheque : pose le composant dans la partie visible, a cote de la carte
+  function freeSpot(type) {
+    var s = PARTS[type], cy = view.y + view.h / 2 - s.h / 2;
+    var zones = [[20, 430 - s.w], [990, 1380 - s.w]];
+    var cx = view.x + view.w / 2;
+    zones.sort(function (a, b) { return Math.abs((a[0] + a[1]) / 2 - cx) - Math.abs((b[0] + b[1]) / 2 - cx); });
+    for (var z = 0; z < zones.length; z++) {
+      for (var dy = 0; dy < 900; dy += 30) {
+        for (var sign = -1; sign <= 1; sign += 2) {
+          for (var x = zones[z][0]; x <= zones[z][1]; x += 40) {
+            var y = Math.round(cy + sign * dy);
+            var free = config.components.every(function (c) {
+              var o = partSize(c);
+              return x + s.w + 24 < c.x || c.x + o.w + 24 < x || y + s.h + 34 < c.y || c.y + o.h + 34 < y;
+            });
+            if (free) return { x: x, y: y };
+          }
+        }
+      }
+    }
+    return { x: 40, y: Math.round(cy) };
+  }
+
+  // Console UART
+  function addUart(ch) {
+    var pre = $("uart");
+    if (ch === "\r") return;
+    if (ch === "\n") {
+      pushHist(uartHist, { t: Date.now(), s: uartLines[uartLines.length - 1], n: ++uartSeq }, 400);
+      uartLines.push("");
+      if (uartLines.length > 400) uartLines.shift();
+      if ($("console").classList.contains("collapsed")) { unread++; $("uart-badge").textContent = unread; $("uart-badge").classList.add("show"); }
+    } else uartLines[uartLines.length - 1] += ch;
+    var atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+    pre.textContent = uartLines.join("\n");
+    if (atBottom) pre.scrollTop = pre.scrollHeight;
+  }
+  $("uart-clear").addEventListener("click", function () { uartLines = [""]; $("uart").textContent = ""; });
+  // Texte vers le programme : chaque caractere arrive sur l'USART2 comme si on le tapait dans un terminal serie.
+  $("uart-send").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = $("uart-input").value + ($("uart-eol").checked ? "\r\n" : "");
+    if (!text || !send("UARTIN|usart2|" + text)) return;
+    pushHist(uartInLog, { s: text, t: Date.now() }, 200);
+    $("uart-sent").textContent = "envoyé : " + JSON.stringify(text).slice(1, -1);
+    $("uart-input").value = "";
+  });
+  function setConsole(collapsed) {
+    $("console").classList.toggle("collapsed", collapsed);
+    $("uart-toggle").textContent = collapsed ? "Afficher" : "Réduire";
+    $("uart-toggle").setAttribute("aria-expanded", String(!collapsed));
+    if (!collapsed) { unread = 0; $("uart-badge").classList.remove("show"); }
+    try { localStorage.setItem("etabli-console", collapsed ? "1" : "0"); } catch (e) {}
+  }
+  $("uart-toggle").addEventListener("click", function () { setConsole(!$("console").classList.contains("collapsed")); });
+  try { if (localStorage.getItem("etabli-console") === "1") setConsole(true); } catch (e) {}
+
+  // Rendu complet
+  var boardBuilt = false;
+  function renderAll() {
+    if (!boardBuilt) { buildBoard(); boardBuilt = true; }
+    if (!view) fitView();
+    buildParts();
+    buildWires();
+    if (lastPins) setPins(lastPins);
+    Object.keys(frames).forEach(function (n) { setFrame(n, frames[n]); });
+    Object.keys(ledState).forEach(paintLed);
+    config.components.forEach(function (c) {
+      if (c.type === "pot") syncValue(c.id + "|percent", c.percent);
+      if (c.type === "bme280") { syncValue(c.id + "|temperature", c.temperature); syncValue(c.id + "|humidity", c.humidity); }
+      if (c.type === "ldr") syncValue(c.id + "|lux", c.lux);
+      if (c.type === "tmp36") syncValue(c.id + "|temperature", c.temperature);
+      if (c.type === "switch") { var sp = partEl(c.id); if (sp) sp.classList.toggle("pressed", !!btnState[c.id]); }
+    });
+    Object.keys(tones).forEach(function (id) { if (!comp(id)) buzz(id, false); });
+    if (expectAdd && knownIds) {
+      var added = config.components.filter(function (c) { return knownIds.indexOf(c.id) < 0; })[0];
+      if (added) { expectAdd = false; select({ kind: "part", id: added.id }); toast(TYPES[added.type].name + " ajouté : tire maintenant ses fils."); }
+    }
+    if (pending) {                       // le fil en cours survit a un rafraichissement
+      var p = pending; cancelPending();
+      if ((p.term && comp(p.term.split(".")[0])) || p.hp) startPending(p);
+    }
+    renderTop();
+    renderInspector();
+  }
+
+  // Interface pour les exercices (exercices/exercices.js)
+  window.Etabli = {
+    config: function () { return config; },
+    status: function () { return simStatus; },
+    pin: function (name) { return pinState[name]; },
+    runStart: function () { return runStart; },
+    irq: function () { return irqState; },
+    comp: comp, send: send, toast: toast, esc: esc,
+    btnState: btnState, btnLog: btnLog, pinHist: pinHist, uartHist: uartHist, colorHist: colorHist, digitHist: digitHist,
+    touchLog: touchLog, uartInLog: uartInLog,
+    // couleur [r, g, b] d'un pixel de l'ecran, telle qu'un vrai ecran l'afficherait (null si pas encore d'image)
+    screenPixel: function (name, x, y) {
+      var cv = screens[name];
+      if (!cv || x < 0 || y < 0 || x >= cv.width || y >= cv.height) return null;
+      var d = cv.getContext("2d").getImageData(x, y, 1, 1).data;
+      return [d[0], d[1], d[2]];
+    }
+  };
+
+  renderInspector();
+  renderStatus();
+  connect();
+})();
+</script>
+<script src="exercices/exercices.js"></script>
+</body>
+</html>

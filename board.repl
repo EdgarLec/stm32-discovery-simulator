@@ -1,0 +1,19 @@
+// Complements a la STM32F4 Discovery de Renode (platforms/boards/stm32f4_discovery-kit.repl).
+
+// Les 3 autres LED utilisateur (la verte LD4/PD12 et le bouton B1/PA0 existent deja
+// sous les noms UserLED et UserButton).
+LedOrange: Miscellaneous.LED @ gpioPortD
+
+LedRed: Miscellaneous.LED @ gpioPortD
+
+LedBlue: Miscellaneous.LED @ gpioPortD
+
+gpioPortD:
+    13 -> LedOrange@0
+    14 -> LedRed@0
+    15 -> LedBlue@0
+
+// Convertisseur analogique-numerique ADC1 (absent du modele Renode de la STM32F4).
+// Les potentiometres de la page y injectent leurs valeurs.
+adc1: Analog.STM32_ADC @ sysbus 0x40012000
+    IRQ -> nvic@18
