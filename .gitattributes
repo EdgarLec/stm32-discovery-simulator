@@ -1,3 +1,7 @@
 * text=auto
 *.elf binary
 *.png binary
+
+# Code tiers : pas compte dans les langages affiches par GitHub
+Drivers/** linguist-vendored
+websocket_server/** linguist-vendored
